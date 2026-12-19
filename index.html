@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Automate Denim-to-Cool-Cloth Drawing Conversion</title>
+<title>Denim ⇄ Cool Cloth Drawing Converter</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -18,108 +18,181 @@
       linear-gradient(to bottom, rgba(203, 213, 225, 0.45) 1px, transparent 1px);
     background-size: 20px 20px;
   }
+  .toolbar { display:flex; align-items:stretch; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; }
+  .toolbar::-webkit-scrollbar { height:4px; }
+  .tb-btn { display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 9px; font-size:12px; font-weight:600; color:#334155; background:#fff; border:1px solid #e2e8f0; border-radius:7px; transition:all .15s; white-space:nowrap; cursor:pointer; }
+  .tb-btn:hover { background:#fff7ed; border-color:#fdba74; color:#c2410c; }
+  .tb-btn:disabled { opacity:.4; pointer-events:none; }
+  .tb-btn svg { width:15px; height:15px; flex-shrink:0; }
+  .tb-btn.icon { padding:0 7px; }
+  .tb-btn.active { background:#f97316; border-color:#f97316; color:#fff; box-shadow:0 2px 6px rgba(249,115,22,.35); }
+  .tb-btn.primary { background:#f97316; border-color:#f97316; color:#fff; box-shadow:0 2px 6px rgba(249,115,22,.30); }
+  .tb-btn.primary:hover { background:#ea580c; border-color:#ea580c; color:#fff; }
+  .tb-btn.dark { background:#1e293b; border-color:#1e293b; color:#fff; }
+  .tb-btn.dark:hover { background:#0f172a; color:#fff; }
+  .tb-btn.rainbow { color:#fff; border:none; background:linear-gradient(90deg,#f97316,#ec4899,#8b5cf6,#0ea5e9,#f97316); background-size:300% 100%; animation:rbmove 4s linear infinite; box-shadow:0 2px 8px rgba(236,72,153,.35); }
+  .tb-btn.rainbow:hover { color:#fff; filter:brightness(1.08); }
+  .tb-btn.danger:hover { background:#fff1f2; border-color:#fda4af; color:#e11d48; }
+  .seg { display:inline-flex; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:9px; padding:2px; gap:2px; }
+  .seg .tb-btn { border-color:transparent; background:transparent; height:26px; box-shadow:none; }
+  .seg .tb-btn:hover { background:#fff; }
+  .seg .tb-btn.active { background:#f97316; color:#fff; box-shadow:0 1px 4px rgba(249,115,22,.35); }
+  .tb-group { display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:1px 10px; border-right:1px solid #e2e8f0; flex-shrink:0; }
+  .tb-group:last-child { border-right:none; }
+  .tb-row { display:flex; gap:4px; align-items:center; }
+  .tb-label { font-size:9px; font-weight:800; letter-spacing:.1em; color:#94a3b8; text-transform:uppercase; margin-top:3px; }
+  kbd { font-family:ui-monospace,monospace; font-size:9px; padding:0 4px; border-radius:4px; border:1px solid currentColor; opacity:.55; }
+  @keyframes rbmove { 0% { background-position:0% 50%; } 100% { background-position:300% 50%; } }
+  .rainbow-bar { background:linear-gradient(90deg,#f97316,#ec4899,#8b5cf6,#0ea5e9,#22c55e,#f97316); background-size:300% 100%; animation:rbmove 2.5s linear infinite; }
+  .region-pop { position:absolute; width:196px; background:rgba(255,255,255,.97); border-radius:12px; box-shadow:0 8px 24px rgba(15,23,42,.18); border:1px solid #e2e8f0; padding:8px; pointer-events:auto; font-size:11px; }
+  .region-pop::before { content:""; position:absolute; inset:0; border-radius:12px; padding:1.5px; background:linear-gradient(120deg,#f97316,#ec4899,#8b5cf6,#0ea5e9); -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none; }
+  .rp-head { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .rp-num { color:#fff; font-weight:800; font-family:ui-monospace,monospace; font-size:10px; padding:1px 6px; border-radius:999px; }
+  .rp-type { font-weight:800; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rp-type small { font-weight:600; color:#94a3b8; }
+  .rp-x { width:20px; height:20px; border-radius:6px; color:#94a3b8; font-size:14px; line-height:1; }
+  .rp-x:hover { background:#fff1f2; color:#e11d48; }
+  .rp-btn { width:100%; height:28px; border-radius:8px; color:#fff; font-weight:700; font-size:11px; display:flex; align-items:center; justify-content:center; gap:5px; transition:filter .15s; }
+  .rp-btn:hover { filter:brightness(1.08); }
+  .rp-btn:disabled { opacity:.5; pointer-events:none; }
+  .rp-prog { height:6px; background:#f1f5f9; border-radius:999px; overflow:hidden; margin-top:6px; }
+  .rp-prog > div { height:100%; }
+  .rp-note { margin-top:5px; font-size:10px; font-weight:700; color:#64748b; display:flex; justify-content:space-between; }
+  .thumb-del { position:absolute; top:6px; right:6px; width:26px; height:26px; border-radius:999px; background:rgba(255,255,255,.95); color:#e11d48; border:1px solid #fecdd3; display:flex; align-items:center; justify-content:center; opacity:0; transform:scale(.8); transition:all .15s; box-shadow:0 2px 8px rgba(225,29,72,.25); }
+  .thumb-wrap:hover .thumb-del { opacity:1; transform:scale(1); }
+  .thumb-del:hover { background:#e11d48; color:#fff; border-color:#e11d48; }
+  @keyframes popin { from { opacity:0; transform:translateY(8px) scale(.96); } to { opacity:1; transform:none; } }
+  .modal-card { animation:popin .18s ease-out; }
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden select-none font-sans relative">
 
-  <div id="dropOverlay" class="fixed inset-0 z-50 bg-orange-500/15 backdrop-blur-[2px] border-4 border-dashed border-orange-500 m-3 rounded-2xl hidden flex-col items-center justify-center pointer-events-none">
+  <div id="dropOverlay" class="fixed inset-0 z-50 bg-orange-500/15 backdrop-blur-[2px] border-4 border-dashed border-orange-500 m-3 rounded-2xl items-center justify-center pointer-events-none" style="display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;pointer-events:none">
     <div class="bg-white px-8 py-5 rounded-2xl shadow-xl border border-orange-200 text-center">
       <div class="w-11 h-11 mx-auto mb-2.5 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
-        </svg>
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
       </div>
       <div class="text-sm font-bold text-slate-800">Drop Files / Folders</div>
     </div>
   </div>
 
-  <header class="bg-white border-b border-slate-200 px-5 py-2.5 flex items-center justify-between shrink-0 shadow-xs">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center text-white shadow-sm shadow-orange-500/30 shrink-0">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16M8 4v16M16 4v16"/>
-        </svg>
+  <div id="modal" class="fixed inset-0 z-[60] items-center justify-center bg-slate-900/40 backdrop-blur-[2px]" style="display:none;position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;background:rgba(15,23,42,.4)">
+    <div class="modal-card bg-white rounded-2xl shadow-2xl border border-slate-200 w-[380px] max-w-[92vw] overflow-hidden">
+      <div class="h-1.5 bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400"></div>
+      <div class="p-5">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div id="modalTitle" class="text-[15px] font-extrabold text-slate-900">Remove</div>
+            <div id="modalMsg" class="text-xs text-slate-500 mt-1 leading-relaxed break-words"></div>
+          </div>
+        </div>
+        <div id="modalThumb" class="mt-3 h-24 bg-slate-50 border border-slate-100 rounded-lg items-center justify-center overflow-hidden" style="display:none"></div>
+        <div class="flex justify-end gap-2 mt-4">
+          <button id="modalCancel" class="tb-btn">Cancel <kbd>Esc</kbd></button>
+          <button id="modalOk" class="tb-btn" style="background:#e11d48;border-color:#e11d48;color:#fff">Remove <kbd>↵</kbd></button>
+        </div>
       </div>
-      <span class="text-slate-900 font-extrabold tracking-tight text-base">Automate Denim-to-Cool-Cloth Drawing Conversion</span>
+    </div>
+  </div>
+
+  <header class="bg-white border-b border-slate-200 px-3 py-1.5 shrink-0 toolbar">
+    <div class="flex items-center gap-2.5 pr-3 border-r border-slate-200 shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 via-pink-500 to-violet-500 flex items-center justify-center text-white shadow-md shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 1l14 14M6 1l9 9M1 6l9 9M15 1L1 15M10 1L1 10M15 6l-9 9"/></svg>
+      </div>
+      <div class="leading-tight">
+        <div class="text-slate-900 font-extrabold tracking-tight text-[14px] whitespace-nowrap">Denim ⇄ Cool Cloth</div>
+        <div class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">Drawing hatch converter</div>
+      </div>
     </div>
 
-    <div class="flex items-center gap-2.5 flex-wrap">
-      <input type="file" id="inputFiles" multiple accept="image/png,image/jpeg,image/bmp,image/tiff" class="hidden">
-      <input type="file" id="inputFolder" webkitdirectory directory multiple class="hidden">
+    <input type="file" id="inputFiles" multiple accept="image/png,image/jpeg,image/bmp,image/tiff" class="hidden" style="display:none">
 
-      <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200/80 gap-1">
-        <button id="btnSelectFiles" class="px-3 py-1.5 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded-md shadow-2xs border border-slate-200/80 transition flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-          </svg>
-          Add Files
-        </button>
-        <button id="btnSelectFolder" class="px-3 py-1.5 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded-md shadow-2xs border border-slate-200/80 transition flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"/>
-          </svg>
-          Add Folder
-        </button>
-        <button id="btnClear" class="px-2.5 py-1.5 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-semibold rounded-md transition">
-          Clear
-        </button>
+    <div class="tb-group">
+      <div class="tb-row">
+        <div class="seg">
+          <button id="btnBatchCaro" class="tb-btn" title="Whole image / batch target">→ Cool Cloth</button>
+          <button id="btnBatchDenim" class="tb-btn" title="Whole image / batch target">→ Denim</button>
+        </div>
+        <button id="btnConvertAll" class="tb-btn primary"><svg fill="currentColor" viewBox="0 0 24 24"><path d="M6 4.5v15l13-7.5z"/></svg>Convert All</button>
+        <button id="btnStop" class="tb-btn danger icon" title="Stop" disabled><svg fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       </div>
+      <div class="tb-label">Batch</div>
+    </div>
 
-      <button id="btnConvertAll" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-sm shadow-orange-500/25 transition flex items-center gap-1.5">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
-        </svg>
-        Convert All
-      </button>
+    <div class="tb-group">
+      <div class="tb-row">
+        <button id="btnConvertCurrent" class="tb-btn primary" title="Convert the whole current image to the batch target"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg><span id="btnConvertCurrentText">Image → Cool Cloth</span></button>
+        <button id="btnUndo" class="tb-btn icon" title="Undo (Ctrl+Z)"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg></button>
+        <button id="btnReset" class="tb-btn danger icon" title="Reset to original"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992V4.356M2.985 19.644v-4.992h4.992m13.035-5.304A8.25 8.25 0 004.03 9.865m-1.045 4.787a8.25 8.25 0 0015.954-.513"/></svg></button>
+      </div>
+      <div class="tb-label">Image</div>
+    </div>
 
-      <button id="btnStop" disabled class="px-3 py-2 bg-rose-500 hover:bg-rose-600 disabled:bg-slate-100 disabled:text-slate-400 text-white text-xs font-bold rounded-lg transition">
-        Stop
-      </button>
+    <div class="tb-group">
+      <div class="tb-row">
+        <div class="seg">
+          <button id="toolPan" class="tb-btn" title="Pan (H) — hold Space for temporary pan"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"/></svg>Pan <kbd>H</kbd></button>
+          <button id="toolRect" class="tb-btn" title="Draw a box around parts (R) — the selection snaps to part outlines"><svg fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/></svg>Select <kbd>R</kbd></button>
+        </div>
+      </div>
+      <div class="tb-label">Tool</div>
+    </div>
 
-      <button id="btnDownloadAll" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5">
-        <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
-        </svg>
-        Download All (.ZIP)
-      </button>
+    <div class="tb-group">
+      <div class="tb-row">
+        <span id="regionCount" class="px-2 h-[26px] inline-flex items-center text-[11px] font-mono font-bold bg-slate-100 text-slate-500 rounded-lg border border-slate-200 whitespace-nowrap">0 regions</span>
+        <button id="btnSwapAll" class="tb-btn rainbow" title="Convert every region to the opposite type (Enter)"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>Swap All <kbd>↵</kbd></button>
+        <button id="btnClearRegions" class="tb-btn danger icon" title="Clear all regions"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <div class="tb-label">Regions</div>
+    </div>
+
+    <div class="tb-group">
+      <div class="tb-row">
+        <button id="btnCompare" class="tb-btn icon" title="Compare side by side"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z"/></svg></button>
+        <button id="btnToggleSingle" class="tb-btn" title="Toggle original / result">Result</button>
+        <div class="seg">
+          <button id="btnFit" class="tb-btn">Fit</button>
+          <button id="btnActual" class="tb-btn">100%</button>
+        </div>
+        <span id="zoomLabel" class="text-[11px] font-mono font-bold text-slate-600 w-11 text-center">100%</span>
+      </div>
+      <div class="tb-label">View</div>
+    </div>
+
+    <div class="tb-group">
+      <div class="tb-row">
+        <button id="btnExportCurrent" class="tb-btn" title="Export current PNG"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>PNG</button>
+        <button id="btnDownloadAll" class="tb-btn dark"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>ZIP</button>
+      </div>
+      <div class="tb-label">Export</div>
     </div>
   </header>
 
   <section class="bg-white border-b border-slate-200 px-5 py-2 shrink-0">
     <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5 mb-2">
       <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
-        <div>
-          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total</div>
-          <div id="kpiTotal" class="text-base font-mono font-extrabold text-slate-800">0</div>
-        </div>
+        <div><div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total</div><div id="kpiTotal" class="text-base font-mono font-extrabold text-slate-800">0</div></div>
         <span class="w-1.5 h-7 rounded-full bg-slate-300"></span>
       </div>
       <div class="bg-orange-50/60 border border-orange-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
-        <div>
-          <div class="text-[10px] font-bold text-orange-600/80 uppercase tracking-wider">Converted</div>
-          <div id="kpiConverted" class="text-base font-mono font-extrabold text-orange-600">0</div>
-        </div>
+        <div><div class="text-[10px] font-bold text-orange-600/80 uppercase tracking-wider">Converted</div><div id="kpiConverted" class="text-base font-mono font-extrabold text-orange-600">0</div></div>
         <span class="w-1.5 h-7 rounded-full bg-orange-500"></span>
       </div>
       <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
-        <div>
-          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Unchanged</div>
-          <div id="kpiUnchanged" class="text-base font-mono font-extrabold text-slate-700">0</div>
-        </div>
+        <div><div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Unchanged</div><div id="kpiUnchanged" class="text-base font-mono font-extrabold text-slate-700">0</div></div>
         <span class="w-1.5 h-7 rounded-full bg-emerald-500"></span>
       </div>
       <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
-        <div>
-          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Time</div>
-          <div id="kpiElapsed" class="text-base font-mono font-extrabold text-slate-800">0.00 s</div>
-        </div>
+        <div><div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Time</div><div id="kpiElapsed" class="text-base font-mono font-extrabold text-slate-800">0.00 s</div></div>
         <span class="w-1.5 h-7 rounded-full bg-amber-400"></span>
       </div>
       <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between col-span-2 md:col-span-1">
-        <div>
-          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Speed</div>
-          <div id="kpiSpeed" class="text-base font-mono font-extrabold text-slate-800">0.0 files/s</div>
-        </div>
+        <div><div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Speed</div><div id="kpiSpeed" class="text-base font-mono font-extrabold text-slate-800">0.0 files/s</div></div>
         <span class="w-1.5 h-7 rounded-full bg-sky-400"></span>
       </div>
     </div>
@@ -134,78 +207,31 @@
         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Queue</span>
         <span id="sidebarCount" class="px-2 py-0.5 text-[11px] font-mono font-bold bg-orange-100 text-orange-700 rounded-full">0</span>
       </div>
-      <div class="p-2 border-b border-slate-100">
-        <div class="relative">
+      <div class="p-2 border-b border-slate-100 flex items-center gap-1.5">
+        <div class="relative flex-1 min-w-0">
           <input type="text" id="searchInput" placeholder="Search..." class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-orange-500 outline-none rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 transition">
-          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-          </svg>
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
         </div>
+        <button id="btnClearList" class="tb-btn danger" title="Remove all images from the list"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>Clear</button>
       </div>
-
       <div id="sidebarList" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-slate-50/50"></div>
-
       <div id="sidebarDropZone" class="p-2.5 bg-white border-t border-slate-200 shrink-0">
         <div class="border-2 border-dashed border-orange-300 hover:border-orange-500 bg-orange-50/40 hover:bg-orange-50 rounded-xl py-3 px-3 text-center cursor-pointer transition flex items-center justify-center gap-2 text-orange-600">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-          </svg>
-          <span class="text-xs font-bold">Drop or Click to Add More</span>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          <span class="text-xs font-bold">Drop Files / Folders or Click to Add</span>
         </div>
       </div>
     </aside>
 
-    <section class="flex-1 flex flex-col bg-slate-100 overflow-hidden">
-      <div class="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-2 shrink-0 flex-wrap">
-        <div class="flex items-center gap-2 flex-wrap">
-          <button id="btnConvertCurrent" class="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-2xs transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
-            </svg>
-            Convert Current
-          </button>
-
-          <button id="btnExportCurrent" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-2xs transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
-            </svg>
-            Export Current PNG
-          </button>
-
-          <div class="h-5 w-px bg-slate-200 mx-1"></div>
-
-          <button id="btnCompare" class="px-3 py-1.5 bg-slate-100 hover:bg-orange-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z"/>
-            </svg>
-            Compare: OFF
-          </button>
-
-          <button id="btnToggleSingle" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition">
-            View: Processed
-          </button>
-        </div>
-
-        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
-          <button id="btnFit" class="px-2.5 py-1 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded shadow-2xs transition">
-            Fit
-          </button>
-          <button id="btnActual" class="px-2.5 py-1 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded shadow-2xs transition">
-            100%
-          </button>
-          <span id="zoomLabel" class="text-[11px] font-mono font-bold text-slate-600 px-2">100%</span>
-        </div>
-      </div>
-
-      <div id="viewportContainer" class="flex-1 relative overflow-hidden canvas-grid-bg cursor-grab active:cursor-grabbing">
+    <section class="flex-1 flex flex-col bg-slate-100 overflow-hidden min-w-0">
+      <div id="viewportContainer" class="flex-1 relative overflow-hidden canvas-grid-bg">
         <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6">
           <div id="emptyDropCard" class="bg-white/95 border-2 border-dashed border-orange-300 hover:border-orange-500 rounded-2xl px-10 py-8 text-center shadow-sm cursor-pointer transition">
             <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center border border-orange-200">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
-              </svg>
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
             </div>
             <div class="text-sm font-bold text-slate-800">Drop Files / Folders Here</div>
+            <div class="text-[11px] text-slate-400 mt-1">or click to choose images</div>
           </div>
         </div>
 
@@ -215,16 +241,24 @@
 
         <div id="compareView" class="w-full h-full grid grid-cols-2 divide-x-2 divide-orange-500 hidden">
           <div class="relative overflow-hidden w-full h-full">
-            <div class="absolute top-3 left-3 z-10 px-3 py-1 bg-white/95 border border-slate-300 shadow-xs rounded-md text-[11px] font-mono font-bold text-slate-700 pointer-events-none">
-              DENIM (ORIGINAL)
-            </div>
+            <div class="absolute top-3 left-3 z-10 px-3 py-1 bg-white/95 border border-slate-300 shadow-sm rounded-md text-[11px] font-mono font-bold text-slate-700 pointer-events-none">ORIGINAL</div>
             <canvas id="origCanvas" class="absolute top-0 left-0"></canvas>
           </div>
           <div class="relative overflow-hidden w-full h-full">
-            <div class="absolute top-3 left-3 z-10 px-3 py-1 bg-orange-500 shadow-xs rounded-md text-[11px] font-mono font-bold text-white pointer-events-none">
-              COOL-CLOTH
-            </div>
+            <div class="absolute top-3 left-3 z-10 px-3 py-1 bg-orange-500 shadow-sm rounded-md text-[11px] font-mono font-bold text-white pointer-events-none">RESULT</div>
             <canvas id="procCanvas" class="absolute top-0 left-0"></canvas>
+          </div>
+        </div>
+
+        <canvas id="overlayCanvas" style="position:absolute;left:0;top:0;z-index:10;pointer-events:none"></canvas>
+        <div id="popLayer" style="position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden"></div>
+
+        <div id="progressOverlay" class="bg-white/40 backdrop-blur-[1px]" style="display:none;position:absolute;inset:0;z-index:30;align-items:center;justify-content:center">
+          <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 px-6 py-5 w-80">
+            <div id="poTitle" class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Converting</div>
+            <div id="poPct" class="text-5xl font-extrabold font-mono bg-gradient-to-r from-orange-500 via-pink-500 to-violet-500 bg-clip-text text-transparent my-1">0%</div>
+            <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div id="poBar" class="h-full rainbow-bar transition-all duration-100" style="width:0%"></div></div>
+            <div id="poSub" class="text-[11px] text-slate-500 font-semibold mt-2 truncate"></div>
           </div>
         </div>
       </div>
@@ -239,10 +273,20 @@
       <div class="text-slate-500 font-semibold">Contact <span class="text-orange-600 font-bold">Mark Dang</span> for app updates</div>
     </div>
   </footer>
-
 <script>
+
 const CARO_R = 168.0, CARO_G = 62.0, CARO_B = 62.0;
-const SUPPORTED_EXTS = new Set(["png", "jpg", "jpeg", "bmp", "tif", "tiff"]);
+const DENIM_DEFAULT = [225, 30, 35];
+const SUPPORTED_EXTS = new Set(["png", "jpg", "jpeg", "jpe", "jfif", "bmp", "tif", "tiff", "webp", "gif"]);
+const HISTORY_LIMIT = 8;
+const AREA_PAD = 24;
+const BOX3 = [[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]];
+const TYPE_META = {
+  denim: { label: "Denim", sub: "Diagonal", color: "#ea580c", tint: "rgba(249,115,22,0.16)", target: "Cool Cloth", mode: "toCaro", btn: "linear-gradient(90deg,#0ea5e9,#6366f1)" },
+  coolcloth: { label: "Cool Cloth", sub: "Caro", color: "#0284c7", tint: "rgba(14,165,233,0.16)", target: "Denim", mode: "toDenim", btn: "linear-gradient(90deg,#f97316,#e11d48)" },
+ none: { label: "Unidentified", sub: "", color: "#94a3b8", tint: "rgba(148,163,184,0.10)" },
+  detecting: { label: "Detecting…", sub: "", color: "#8b5cf6", tint: "rgba(139,92,246,0.08)" }
+};
 
 const state = {
   items: [],
@@ -255,52 +299,46 @@ const state = {
   fitMode: true,
   panX: 0,
   panY: 0,
-  isDragging: false,
-  dragStartX: 0,
-  dragStartY: 0,
+  isPanning: false,
+  panStartX: 0,
+  panStartY: 0,
   isProcessing: false,
+  isLoading: false,
   cancelRequested: false,
-  startTime: 0
+  startTime: 0,
+  batchMode: "toCaro",
+  tool: "rect",
+  spaceDown: false,
+  draw: null,
+  regionSeq: 0,
+  modalOpen: false
 };
 
+const $ = (id) => document.getElementById(id);
 const el = {
-  dropOverlay: document.getElementById("dropOverlay"),
-  inputFiles: document.getElementById("inputFiles"),
-  inputFolder: document.getElementById("inputFolder"),
-  btnSelectFiles: document.getElementById("btnSelectFiles"),
-  btnSelectFolder: document.getElementById("btnSelectFolder"),
-  btnClear: document.getElementById("btnClear"),
-  btnConvertAll: document.getElementById("btnConvertAll"),
-  btnStop: document.getElementById("btnStop"),
-  btnDownloadAll: document.getElementById("btnDownloadAll"),
-  btnConvertCurrent: document.getElementById("btnConvertCurrent"),
-  btnExportCurrent: document.getElementById("btnExportCurrent"),
-  btnCompare: document.getElementById("btnCompare"),
-  btnToggleSingle: document.getElementById("btnToggleSingle"),
-  btnFit: document.getElementById("btnFit"),
-  btnActual: document.getElementById("btnActual"),
-  zoomLabel: document.getElementById("zoomLabel"),
-  kpiTotal: document.getElementById("kpiTotal"),
-  kpiConverted: document.getElementById("kpiConverted"),
-  kpiUnchanged: document.getElementById("kpiUnchanged"),
-  kpiElapsed: document.getElementById("kpiElapsed"),
-  kpiSpeed: document.getElementById("kpiSpeed"),
-  progressBar: document.getElementById("progressBar"),
-  sidebarCount: document.getElementById("sidebarCount"),
-  searchInput: document.getElementById("searchInput"),
-  sidebarList: document.getElementById("sidebarList"),
-  sidebarDropZone: document.getElementById("sidebarDropZone"),
-  emptyDropCard: document.getElementById("emptyDropCard"),
-  viewportContainer: document.getElementById("viewportContainer"),
-  emptyState: document.getElementById("emptyState"),
-  singleView: document.getElementById("singleView"),
-  compareView: document.getElementById("compareView"),
-  singleCanvas: document.getElementById("singleCanvas"),
-  origCanvas: document.getElementById("origCanvas"),
-  procCanvas: document.getElementById("procCanvas"),
-  statusBarText: document.getElementById("statusBarText"),
-  fileMetaText: document.getElementById("fileMetaText")
+  dropOverlay: $("dropOverlay"), inputFiles: $("inputFiles"),
+  modal: $("modal"), modalTitle: $("modalTitle"), modalMsg: $("modalMsg"), modalThumb: $("modalThumb"), modalOk: $("modalOk"), modalCancel: $("modalCancel"),
+  btnBatchCaro: $("btnBatchCaro"), btnBatchDenim: $("btnBatchDenim"),
+  btnConvertAll: $("btnConvertAll"), btnStop: $("btnStop"), btnDownloadAll: $("btnDownloadAll"),
+  toolPan: $("toolPan"), toolRect: $("toolRect"),
+  regionCount: $("regionCount"), btnSwapAll: $("btnSwapAll"), btnClearRegions: $("btnClearRegions"),
+  btnConvertCurrent: $("btnConvertCurrent"), btnConvertCurrentText: $("btnConvertCurrentText"),
+  btnUndo: $("btnUndo"), btnReset: $("btnReset"), btnExportCurrent: $("btnExportCurrent"),
+  btnCompare: $("btnCompare"), btnToggleSingle: $("btnToggleSingle"), btnFit: $("btnFit"), btnActual: $("btnActual"),
+  zoomLabel: $("zoomLabel"),
+  kpiTotal: $("kpiTotal"), kpiConverted: $("kpiConverted"), kpiUnchanged: $("kpiUnchanged"),
+  kpiElapsed: $("kpiElapsed"), kpiSpeed: $("kpiSpeed"), progressBar: $("progressBar"),
+  sidebarCount: $("sidebarCount"), searchInput: $("searchInput"), btnClearList: $("btnClearList"), sidebarList: $("sidebarList"),
+  sidebarDropZone: $("sidebarDropZone"), emptyDropCard: $("emptyDropCard"),
+  viewportContainer: $("viewportContainer"), emptyState: $("emptyState"),
+  singleView: $("singleView"), compareView: $("compareView"),
+  singleCanvas: $("singleCanvas"), origCanvas: $("origCanvas"), procCanvas: $("procCanvas"),
+  overlayCanvas: $("overlayCanvas"), popLayer: $("popLayer"),
+  progressOverlay: $("progressOverlay"), poTitle: $("poTitle"), poPct: $("poPct"), poBar: $("poBar"), poSub: $("poSub"),
+  statusBarText: $("statusBarText"), fileMetaText: $("fileMetaText")
 };
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
 
 function buildLineOffsets(length, angleDeg) {
   const size = length % 2 === 1 ? length : length + 1;
@@ -411,7 +449,7 @@ function detectHatchAngle(maskBs, w, h) {
     hist.fill(0);
     let minB = maxDim * 2, maxB = 0;
     for (let i = 0; i < pts.length; i++) {
-      const u = pts[i][0] * s + pts[i][1] * c;
+      const u = pts[i][0] * s - pts[i][1] * c;
       const bin = Math.round(u) + maxDim;
       if (bin >= 0 && bin < hist.length) {
         hist[bin]++;
@@ -473,161 +511,8 @@ function fillEnclosedHoles(mask, w, h) {
     if (!visited[i]) mask[i] = 1;
   }
 }
-
-function findTargetRegions(data, w, h, redMask, maskBs, maskSl, bestAngle) {
-  const n = w * h;
-  const darkOutline = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const p = i * 4;
-    if (data[p] < 145 && data[p + 1] < 145 && data[p + 2] < 145) {
-      darkOutline[i] = 1;
-    }
-  }
-
-  const hOffsets = [];
-  for (let dx = -12; dx <= 12; dx++) hOffsets.push([dx, 0]);
-  const vOffsets = [];
-  for (let dy = -12; dy <= 12; dy++) vOffsets.push([0, dy]);
-
-  const horizRed = morphOpen(redMask, w, h, hOffsets);
-  const vertRed = morphOpen(redMask, w, h, vOffsets);
-
-  const boundary = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    if (darkOutline[i] || horizRed[i] || vertRed[i]) boundary[i] = 1;
-  }
-  const boundaryClosed = morphClose3x3(boundary, w, h);
-
-  const visited = new Uint8Array(n);
-  const queue = new Int32Array(n);
-  const targetRegion = new Uint8Array(n);
-  const coveredBs = new Uint8Array(n);
-  const regionsList = [];
-  const maxPartArea = n * 0.30;
-
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const start = y * w + x;
-      if (boundaryClosed[start] || visited[start]) continue;
-
-      let head = 0, tail = 0;
-      visited[start] = 1;
-      queue[tail++] = start;
-      let minX = x, maxX = x, minY = y, maxY = y;
-      let bsHits = 0, slHits = 0;
-
-      while (head < tail) {
-        const idx = queue[head++];
-        const cx = idx % w;
-        const cy = (idx - cx) / w;
-        if (cx < minX) minX = cx;
-        if (cx > maxX) maxX = cx;
-        if (cy < minY) minY = cy;
-        if (cy > maxY) maxY = cy;
-        if (maskBs[idx]) bsHits++;
-        if (maskSl[idx]) slHits++;
-
-        if (cx > 1 && !boundaryClosed[idx - 1] && !visited[idx - 1]) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
-        if (cx < w - 2 && !boundaryClosed[idx + 1] && !visited[idx + 1]) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
-        if (cy > 1 && !boundaryClosed[idx - w] && !visited[idx - w]) { visited[idx - w] = 1; queue[tail++] = idx - w; }
-        if (cy < h - 2 && !boundaryClosed[idx + w] && !visited[idx + w]) { visited[idx + w] = 1; queue[tail++] = idx + w; }
-      }
-
-      const area = tail;
-      const bw = maxX - minX + 1;
-      const bh = maxY - minY + 1;
-      if (area < 45 || area > maxPartArea || bw > w * 0.85 || bh > h * 0.85) continue;
-      if (bsHits < 10 || slHits > 0.25 * bsHits) continue;
-
-      const compIndices = queue.slice(0, tail);
-      for (let k = 0; k < tail; k++) {
-        const pIdx = compIndices[k];
-        targetRegion[pIdx] = 1;
-        if (maskBs[pIdx]) coveredBs[pIdx] = 1;
-      }
-      regionsList.push({ area, indices: compIndices, minX, maxX, minY, maxY });
-    }
-  }
-
-  let remCount = 0;
-  const remBs = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    if (maskBs[i] && !coveredBs[i]) { remBs[i] = 1; remCount++; }
-  }
-
-  if (remCount > 30) {
-    const kPerp = buildLineOffsets(15, -bestAngle);
-    const kAlong = buildLineOffsets(9, bestAngle);
-    let zones = morphErode(morphDilate(remBs, w, h, kPerp), w, h, kPerp);
-    zones = morphDilate(zones, w, h, kAlong);
-    for (let i = 0; i < n; i++) {
-      if (boundaryClosed[i]) zones[i] = 0;
-    }
-
-    const zVis = new Uint8Array(n);
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const start = y * w + x;
-        if (!zones[start] || zVis[start]) continue;
-        let head = 0, tail = 0;
-        zVis[start] = 1;
-        queue[tail++] = start;
-        let minX = x, maxX = x, minY = y, maxY = y;
-        let bsHits = 0, slHits = 0;
-
-        while (head < tail) {
-          const idx = queue[head++];
-          const cx = idx % w;
-          const cy = (idx - cx) / w;
-          if (cx < minX) minX = cx;
-          if (cx > maxX) maxX = cx;
-          if (cy < minY) minY = cy;
-          if (cy > maxY) maxY = cy;
-          if (remBs[idx]) bsHits++;
-          if (maskSl[idx]) slHits++;
-
-          for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              const nx = cx + dx, ny = cy + dy;
-              if (nx > 0 && nx < w - 1 && ny > 0 && ny < h - 1) {
-                const nIdx = ny * w + nx;
-                if (zones[nIdx] && !zVis[nIdx]) { zVis[nIdx] = 1; queue[tail++] = nIdx; }
-              }
-            }
-          }
-        }
-        const area = tail;
-        if (area < 60 || area > maxPartArea) continue;
-        if (bsHits < 12 || slHits > 0.25 * bsHits) continue;
-        const compIndices = queue.slice(0, tail);
-        for (let k = 0; k < tail; k++) targetRegion[compIndices[k]] = 1;
-        regionsList.push({ area, indices: compIndices, minX, maxX, minY, maxY });
-      }
-    }
-  }
-
-  let hasTarget = false;
-  for (let i = 0; i < n; i++) {
-    if (targetRegion[i]) { hasTarget = true; break; }
-  }
-  if (!hasTarget) return { targetRegion: null, regionsList: [] };
-
-  let refined = morphClose7x7(targetRegion, w, h);
-  const box3 = [[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]];
-  refined = morphDilate(refined, w, h, box3);
-  for (let i = 0; i < n; i++) {
-    if (boundary[i]) refined[i] = 0;
-  }
-  fillEnclosedHoles(refined, w, h);
-  for (let i = 0; i < n; i++) {
-    if (boundary[i]) refined[i] = 0;
-  }
-
-  return { targetRegion: refined, regionsList };
-}
-
 function measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle) {
-  if (!regionsList.length) return { pitch: 8.0, thickness: 1.0 };
+  if (!regionsList.length) return { pitch: 8.0, thickness: 1.0, found: false };
 
   regionsList.sort((a, b) => b.area - a.area);
   const sampleRegions = regionsList.slice(0, Math.min(3, regionsList.length));
@@ -648,7 +533,7 @@ function measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle
       const idx = reg.indices[k];
       const x = idx % w;
       const y = (idx - x) / w;
-      const u = x * sinA + y * cosA;
+      const u = x * sinA - y * cosA;
       const bin = Math.round(u) + maxDim;
       if (bin >= 0 && bin < lineStrength.length) {
         regCounts[bin]++;
@@ -730,9 +615,11 @@ function measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle
   }
 
   let pitch = 8.0;
+  let found = false;
   if (pitchCandidates.length > 0) {
     pitchCandidates.sort((a, b) => a - b);
     pitch = pitchCandidates[Math.floor(pitchCandidates.length / 2)];
+    found = true;
   }
 
   let thickness = 1.1;
@@ -742,96 +629,1116 @@ function measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle
     thickness = Math.max(0.75, Math.min(pitch * 0.32, medianWidth * 0.88));
   }
 
-  return { pitch, thickness };
+  return { pitch, thickness, found };
 }
 
-function processImageData(srcImageData) {
-  const w = srcImageData.width;
-  const h = srcImageData.height;
-  const n = w * h;
-  const outImageData = new ImageData(new Uint8ClampedArray(srcImageData.data), w, h);
-  const data = outImageData.data;
-
+function buildRedMask(data, n) {
   const redMask = new Uint8Array(n);
   let redCount = 0;
   for (let i = 0; i < n; i++) {
     const p = i * 4;
     const r = data[p], g = data[p + 1], b = data[p + 2];
-    if (r > 135 && (r - g) > 50 && (r - b) > 50) {
-      redMask[i] = 1;
-      redCount++;
+    const rd = r - Math.max(g, b), gb = Math.abs(g - b);
+    if (((r >= 100 && rd >= 12) || (r >= 80 && rd >= 12 && rd >= 0.14 * r)) && gb <= 55 && gb <= 0.6 * rd + 10) { redMask[i] = 1; redCount++; }
+  }
+  return { redMask, redCount };
+}
+
+function computeHV(redMask, w, h) {
+  const hOff = [], vOff = [];
+  for (let d = -12; d <= 12; d++) { hOff.push([d, 0]); vOff.push([0, d]); }
+  return { hRed: morphOpen(redMask, w, h, hOff), vRed: morphOpen(redMask, w, h, vOff) };
+}
+
+function meshHoleArea(queue, tail, w, minX, minY, bw, bh) {
+  const W2 = bw + 2, H2 = bh + 2;
+  const g = new Uint8Array(W2 * H2);
+  for (let t = 0; t < tail; t++) {
+    const k = queue[t];
+    const x = k % w, y = (k - x) / w;
+    g[(y - minY + 1) * W2 + (x - minX + 1)] = 1;
+  }
+  const q = new Int32Array(W2 * H2);
+  let head = 0, qt = 0;
+  g[0] = 2; q[qt++] = 0;
+  while (head < qt) {
+    const k = q[head++];
+    const x = k % W2;
+    if (x > 0 && !g[k - 1]) { g[k - 1] = 2; q[qt++] = k - 1; }
+    if (x < W2 - 1 && !g[k + 1]) { g[k + 1] = 2; q[qt++] = k + 1; }
+    if (k >= W2 && !g[k - W2]) { g[k - W2] = 2; q[qt++] = k - W2; }
+    if (k < W2 * (H2 - 1) && !g[k + W2]) { g[k + W2] = 2; q[qt++] = k + W2; }
+  }
+  let holes = 0;
+  for (let i = 0; i < g.length; i++) if (!g[i]) holes++;
+  return holes;
+}
+
+function hatchFilter(redMask, maskBs, maskSl, hv, w, h) {
+  const n = w * h;
+  const comp = new Int32Array(n);
+  const queue = new Int32Array(n);
+  const kinds = [0];
+  const spans = [0];
+  let id = 0;
+  for (let s = 0; s < n; s++) {
+    if (!redMask[s] || comp[s] || hv.hRed[s] || hv.vRed[s]) continue;
+    id++;
+    let head = 0, tail = 0;
+    comp[s] = id;
+    queue[tail++] = s;
+    let cnt = 0, bs = 0, sl = 0;
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    while (head < tail) {
+      const idx = queue[head++];
+      const x = idx % w, y = (idx - x) / w;
+      cnt++;
+      if (maskBs[idx]) bs++;
+      if (maskSl[idx]) sl++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          const j = ny * w + nx;
+          if (redMask[j] && !comp[j] && !hv.hRed[j] && !hv.vRed[j]) { comp[j] = id; queue[tail++] = j; }
+        }
+      }
+    }
+    const bw = maxX - minX + 1, bh = maxY - minY + 1;
+    const len = Math.max(bw, bh);
+    const isLine = bs >= 0.6 * cnt && len >= 12 && cnt <= len * 6;
+    let isMesh = cnt >= 150 && Math.min(bw, bh) >= 8 && Math.max(bw, bh) >= 30 && bs >= 0.15 * cnt && sl >= 0.15 * cnt;
+    if (isMesh) isMesh = meshHoleArea(queue, tail, w, minX, minY, bw, bh) >= 0.12 * cnt;
+    const isFrag = !isMesh && !isLine && cnt >= 12 && len >= 7 && bs >= 0.2 * cnt && sl >= 0.2 * cnt;
+    kinds.push(isMesh ? 2 : (isLine ? 1 : (isFrag ? 3 : 0)));
+    spans.push(len);
+  }
+  const compKind = Int8Array.from(kinds);
+  const cleanBs = new Uint8Array(n);
+  let cleanCount = 0;
+  for (let i = 0; i < n; i++) {
+    if (maskBs[i] && comp[i] && compKind[comp[i]] > 0) { cleanBs[i] = 1; cleanCount++; }
+  }
+  return { cleanBs, cleanCount, comp, compKind, compSpan: Int32Array.from(spans) };
+}
+
+function analyzePattern(img) {
+  const w = img.width, h = img.height, n = w * h;
+  const data = img.data;
+  const { redMask, redCount } = buildRedMask(data, n);
+  if (redCount < 20) return null;
+  const maskBsInit = morphOpen(redMask, w, h, buildLineOffsets(9, 45.0));
+  let initCount = 0;
+  for (let i = 0; i < n; i++) if (maskBsInit[i]) initCount++;
+  if (initCount < 12) return null;
+  const angle = detectHatchAngle(maskBsInit, w, h);
+  const rawBs = morphOpen(redMask, w, h, buildLineOffsets(9, angle));
+  const maskSl = morphOpen(redMask, w, h, buildLineOffsets(9, -angle));
+  const hv = computeHV(redMask, w, h);
+  const { cleanBs, cleanCount, comp, compKind, compSpan } = hatchFilter(redMask, rawBs, maskSl, hv, w, h);
+  const lnRaw = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (rawBs[i] || maskSl[i]) lnRaw[i] = 1;
+  const lineNear = morphDilate(lnRaw, w, h, BOX3);
+  return { w, h, n, data, redMask, redCount, angle, maskBs: cleanBs, bsCount: cleanCount, maskSl, hv, comp, compKind, compSpan, lineNear, lineRaw: lnRaw };
+}
+
+function findTargetRegions(P, opts) {
+  const { w, h, n, data, maskBs, maskSl, hv, comp, compKind, angle } = P;
+  const mode = opts.mode;
+  const relaxed = !!opts.relaxed;
+  const otherMask = opts.otherMask || null;
+  const clip = opts.clip || null;
+  const frameOnly = !!opts.frameOnly;
+  const needLines = relaxed ? 1 : 3;
+  const radA = (angle * Math.PI) / 180, sA = Math.sin(radA), cA = Math.cos(radA);
+  const radB = (-angle * Math.PI) / 180, sB = Math.sin(radB), cB = Math.cos(radB);
+
+  const accept = (bsHits, slHits, otherHits, distinct, mesh, minBs) => {
+    if (bsHits < minBs) return false;
+    if (!mesh && distinct < needLines) return false;
+    if (mode === "any") return true;
+    if (mode === "toDenim") return slHits >= 0.2 * bsHits || otherHits >= 0.2 * bsHits;
+    return slHits <= 0.25 * bsHits;
+  };
+
+  const boundary = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    if ((!P.redMask[i] && isWallPx(data, p, 145)) || hv.hRed[i] || hv.vRed[i]) boundary[i] = 1;
+  }
+  const boundaryClosed = morphClose3x3(boundary, w, h);
+
+  const visited = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  const targetRegion = new Uint8Array(n);
+  const coveredBs = new Uint8Array(n);
+  const stampArr = new Int32Array(compKind.length);
+  let stamp = 0;
+  const regionsList = [];
+  const maxPartArea = relaxed ? n : (opts.frameOnly ? n * 0.9 : n * 0.30);
+
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const start = y * w + x;
+      if (boundaryClosed[start] || visited[start]) continue;
+      stamp++;
+      let head = 0, tail = 0;
+      visited[start] = 1;
+      queue[tail++] = start;
+      let minX = x, maxX = x, minY = y, maxY = y;
+      let bsHits = 0, slHits = 0, otherHits = 0, distinct = 0, mesh = false, edge = false;
+      const uB = [], vB = [], uS = [], vS = [];
+      while (head < tail) {
+        const idx = queue[head++];
+        const cx = idx % w;
+        const cy = (idx - cx) / w;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+        if (cx <= 1 || cy <= 1 || cx >= w - 2 || cy >= h - 2) edge = true;
+        if (!clip || clip[idx]) {
+          if (frameOnly) {
+            if (maskBs[idx]) { uB.push(cx * sA - cy * cA); vB.push(cx * cA + cy * sA); }
+            else if (maskSl[idx] && comp[idx] && compKind[comp[idx]] > 0) { uS.push(cx * sB - cy * cB); vS.push(cx * cB + cy * sB); }
+          }
+          if (maskBs[idx]) {
+            bsHits++;
+            const c = comp[idx];
+            if (c && stampArr[c] !== stamp && compKind[c] !== 3) { stampArr[c] = stamp; distinct++; if (compKind[c] === 2) mesh = true; }
+          }
+          if (maskSl[idx]) slHits++;
+          if (otherMask && otherMask[idx]) otherHits++;
+        }
+        if (cx > 1 && !boundaryClosed[idx - 1] && !visited[idx - 1]) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+        if (cx < w - 2 && !boundaryClosed[idx + 1] && !visited[idx + 1]) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+        if (cy > 1 && !boundaryClosed[idx - w] && !visited[idx - w]) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+        if (cy < h - 2 && !boundaryClosed[idx + w] && !visited[idx + w]) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+      }
+      const area = tail;
+      const bw = maxX - minX + 1;
+      const bh = maxY - minY + 1;
+      if (area < 45 || area > maxPartArea) continue;
+      if (!relaxed && !frameOnly && (bw > w * 0.85 || bh > h * 0.85)) continue;
+      if (!accept(bsHits, slHits, otherHits, distinct, mesh, 10)) continue;
+      if (frameOnly) {
+        if (edge) continue;
+        if (uB.length + uS.length >= 60) {
+          const LT = latticeBoth(uB, vB, uS, vS);
+          if (mode === "toDenim" ? !(LT.b && LT.s) : !(LT.b || LT.s)) continue;
+        }
+      }
+      const compIndices = queue.slice(0, tail);
+      for (let k = 0; k < tail; k++) {
+        const pIdx = compIndices[k];
+        targetRegion[pIdx] = 1;
+        if (maskBs[pIdx]) coveredBs[pIdx] = 1;
+      }
+      regionsList.push({ area, indices: compIndices, minX, maxX, minY, maxY });
     }
   }
-  if (redCount < 60) return { imageData: outImageData, modified: false };
 
-  const kBsInit = buildLineOffsets(13, 45.0);
-  const maskBsInit = morphOpen(redMask, w, h, kBsInit);
-  let bsInitCount = 0;
-  for (let i = 0; i < n; i++) if (maskBsInit[i]) bsInitCount++;
-  if (bsInitCount < 30) return { imageData: outImageData, modified: false };
+  let remCount = 0;
+  const remBs = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (maskBs[i] && !coveredBs[i] && (!clip || clip[i])) { remBs[i] = 1; remCount++; }
+  }
 
-  const bestAngle = detectHatchAngle(maskBsInit, w, h);
-  const kBsExact = buildLineOffsets(13, bestAngle);
-  const kSlExact = buildLineOffsets(13, -bestAngle);
-  const maskBs = morphOpen(redMask, w, h, kBsExact);
-  const maskSl = morphOpen(redMask, w, h, kSlExact);
+  if (remCount > 30 && !frameOnly) {
+    const kPerp = buildLineOffsets(15, -angle);
+    const kAlong = buildLineOffsets(9, angle);
+    let zones = morphErode(morphDilate(remBs, w, h, kPerp), w, h, kPerp);
+    zones = morphDilate(zones, w, h, kAlong);
+    for (let i = 0; i < n; i++) if (boundaryClosed[i]) zones[i] = 0;
+    const zVis = new Uint8Array(n);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const start = y * w + x;
+        if (!zones[start] || zVis[start]) continue;
+        stamp++;
+        let head = 0, tail = 0;
+        zVis[start] = 1;
+        queue[tail++] = start;
+        let minX = x, maxX = x, minY = y, maxY = y;
+        let bsHits = 0, slHits = 0, otherHits = 0, distinct = 0, mesh = false;
+        while (head < tail) {
+          const idx = queue[head++];
+          const cx = idx % w;
+          const cy = (idx - cx) / w;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+          if (remBs[idx]) {
+            bsHits++;
+            const c = comp[idx];
+            if (c && stampArr[c] !== stamp && compKind[c] !== 3) { stampArr[c] = stamp; distinct++; if (compKind[c] === 2) mesh = true; }
+          }
+          if (!clip || clip[idx]) {
+            if (maskSl[idx]) slHits++;
+            if (otherMask && otherMask[idx]) otherHits++;
+          }
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx > 0 && nx < w - 1 && ny > 0 && ny < h - 1) {
+                const nIdx = ny * w + nx;
+                if (zones[nIdx] && !zVis[nIdx]) { zVis[nIdx] = 1; queue[tail++] = nIdx; }
+              }
+            }
+          }
+        }
+        const area = tail;
+        if (area < 60 || area > maxPartArea) continue;
+        if (!accept(bsHits, slHits, otherHits, distinct, mesh, 12)) continue;
+        const compIndices = queue.slice(0, tail);
+        for (let k = 0; k < tail; k++) targetRegion[compIndices[k]] = 1;
+        regionsList.push({ area, indices: compIndices, minX, maxX, minY, maxY });
+      }
+    }
+  }
 
-  const { targetRegion, regionsList } = findTargetRegions(data, w, h, redMask, maskBs, maskSl, bestAngle);
-  if (!targetRegion) return { imageData: outImageData, modified: false };
+  let hasTarget = false;
+  for (let i = 0; i < n; i++) if (targetRegion[i]) { hasTarget = true; break; }
+  if (!hasTarget) return { targetRegion: null, regionsList: [] };
 
-  const { pitch, thickness } = measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle);
+  let refined = morphClose7x7(targetRegion, w, h);
+  refined = morphDilate(refined, w, h, BOX3);
+  const bigB = bigMask(boundary, w, h, 14);
+  for (let i = 0; i < n; i++) if (bigB[i]) refined[i] = 0;
+  fillEnclosedHoles(refined, w, h);
+  for (let i = 0; i < n; i++) if (bigB[i]) refined[i] = 0;
+  return { targetRegion: refined, regionsList };
+}
+
+function isWallPx(data, p, lim) {
+  const r = data[p], g = data[p + 1], b = data[p + 2];
+  const mx = Math.max(r, g, b);
+  if (mx >= lim) return false;
+  if (mx < 105) return true;
+  return r - Math.max(g, b) < 6;
+}
+
+function bigMask(mask, w, h, minSize) {
+  const n = w * h, out = new Uint8Array(n), seen = new Uint8Array(n), q = new Int32Array(n);
+  for (let s0 = 0; s0 < n; s0++) {
+    if (!mask[s0] || seen[s0]) continue;
+    let hd = 0, tl = 0;
+    seen[s0] = 1; q[tl++] = s0;
+    while (hd < tl) {
+      const k = q[hd++];
+      const x = k % w, y0 = (k - x) / w;
+      for (let dy = -1; dy <= 1; dy++) {
+        const y = y0 + dy;
+        if (y < 0 || y >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w) continue;
+          const j = y * w + xx;
+          if (mask[j] && !seen[j]) { seen[j] = 1; q[tl++] = j; }
+        }
+      }
+    }
+    if (tl > minSize) for (let t = 0; t < tl; t++) out[q[t]] = 1;
+  }
+  return out;
+}
+
+function isReddish(data, p) {
+  const r = data[p], g = data[p + 1], b = data[p + 2];
+  if ((b - r) > 30 || Math.abs(g - b) > 60) return false;
+  return r > 90 && (r - Math.min(g, b)) > 12;
+}
+
+function buildHatchPix(P) {
+  const m = new Uint8Array(P.n);
+  for (let i = 0; i < P.n; i++) {
+    if (P.maskBs[i] || (P.redMask[i] && P.comp[i] && P.compKind[P.comp[i]] > 0)) m[i] = 1;
+  }
+  return morphDilate(m, P.w, P.h, BOX3);
+}
+
+function cleanSlMask(P) {
+  const m = new Uint8Array(P.n);
+  for (let i = 0; i < P.n; i++) {
+    if (P.maskSl[i] && P.comp[i] && P.compKind[P.comp[i]] > 0) m[i] = 1;
+  }
+  return m;
+}
+
+function closeSquare(mask, w, h, r) {
+  const hOff = [], vOff = [];
+  for (let d = -r; d <= r; d++) { hOff.push([d, 0]); vOff.push([0, d]); }
+  const er = (src, offs) => {
+    const out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!src[i]) continue;
+      let ok = true;
+      for (let k = 0; k < offs.length; k++) {
+        const nx = x + offs[k][0], ny = y + offs[k][1];
+        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+        if (!src[ny * w + nx]) { ok = false; break; }
+      }
+      if (ok) out[i] = 1;
+    }
+    return out;
+  };
+  const dil = morphDilate(morphDilate(mask, w, h, hOff), w, h, vOff);
+  return er(er(dil, hOff), vOff);
+}
+
+function buildOtherMask(P) {
+  const bsBand = morphDilate(P.maskBs, P.w, P.h, BOX3);
+  const other = new Uint8Array(P.n);
+  for (let i = 0; i < P.n; i++) {
+    if (P.redMask[i] && !bsBand[i] && !P.hv.hRed[i] && !P.hv.vRed[i]) other[i] = 1;
+  }
+  return other;
+}
+
+async function runConvert(src, opts = {}, report = null) {
+  const mode = opts.mode || "toCaro";
+  const relaxed = !!opts.relaxed;
+  const ox = opts.originX || 0;
+  const oy = opts.originY || 0;
+  const clip = opts.clip || null;
+  const w = src.width, h = src.height, n = w * h;
+  const out = new ImageData(new Uint8ClampedArray(src.data), w, h);
+  const data = out.data;
+  const rep = async (p) => { if (report) await report(p); };
+  const noChange = { imageData: out, modified: false, mode };
+
+  await rep(0.05);
+  const P = analyzePattern(out);
+  await rep(0.35);
+  if (!P || P.redCount < (relaxed ? 20 : 60) || P.bsCount < (relaxed ? 12 : 30)) return noChange;
+
+  let targetRegion, regionsList;
+  if (opts.target) {
+    targetRegion = new Uint8Array(opts.target);
+    const idxs = [];
+    for (let i = 0; i < n; i++) if (targetRegion[i]) idxs.push(i);
+    if (!idxs.length) return noChange;
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    for (const i of idxs) { const x = i % w, y = (i - x) / w; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    regionsList = [{ area: idxs.length, indices: Int32Array.from(idxs), minX, maxX, minY, maxY }];
+  } else {
+    const otherMask = mode === "toDenim" ? buildOtherMask(P) : null;
+    ({ targetRegion, regionsList } = findTargetRegions(P, { mode, relaxed, otherMask, clip, frameOnly: !!opts.frameOnly }));
+  }
+  const hatchPix = buildHatchPix(P);
+  await rep(0.62);
+  if (!targetRegion) return noChange;
+
+  if (clip) {
+    let any = false;
+    for (let i = 0; i < n; i++) {
+      if (!clip[i]) targetRegion[i] = 0;
+      else if (targetRegion[i]) any = true;
+    }
+    if (!any) return noChange;
+  }
+
+  const bestAngle = P.angle;
+  const maskBs = P.maskBs;
+  let { pitch, thickness, found } = measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle);
+  if (!found && opts.fallbackGeom) {
+    pitch = opts.fallbackGeom.pitch;
+    thickness = opts.fallbackGeom.thickness;
+  }
+  await rep(0.78);
+
+  if (mode === "toDenim") {
+    const rad = (bestAngle * Math.PI) / 180.0;
+    const sinA = Math.sin(rad), cosA = Math.cos(rad);
+    let sx = 0, sy = 0, cnt = 0;
+    for (let i = 0; i < n; i++) {
+      if (!targetRegion[i] || !maskBs[i]) continue;
+      const x = (i % w) + ox;
+      const y = Math.floor(i / w) + oy;
+      const th = (2 * Math.PI * (x * sinA - y * cosA)) / pitch;
+      sx += Math.cos(th);
+      sy += Math.sin(th);
+      cnt++;
+    }
+    let phase = 0;
+    if (cnt > 20) phase = (Math.atan2(sy, sx) / (2 * Math.PI)) * pitch;
+    else if (opts.fallbackGeom && typeof opts.fallbackGeom.phase === "number") phase = opts.fallbackGeom.phase;
+
+    const sq = Math.max(3, Math.ceil(thickness * 1.5));
+    const sqOff = [];
+    for (let dy = -sq; dy <= sq; dy++) for (let dx = -sq; dx <= sq; dx++) sqOff.push([dx, dy]);
+    const thick = morphOpen(P.redMask, w, h, sqOff);
+    const minThick = Math.max(60, Math.round(pitch * pitch * 1.5));
+    {
+      const tq = new Int32Array(n);
+      const tv = new Uint8Array(n);
+      for (let s0 = 0; s0 < n; s0++) {
+        if (!thick[s0] || tv[s0]) continue;
+        let hd = 0, tl = 0;
+        tv[s0] = 1; tq[tl++] = s0;
+        while (hd < tl) {
+          const k = tq[hd++];
+          const x = k % w;
+          const nb = [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k >= w ? k - w : -1, k < n - w ? k + w : -1];
+          for (const q of nb) if (q >= 0 && thick[q] && !tv[q]) { tv[q] = 1; tq[tl++] = q; }
+        }
+        if (tl < minThick) for (let t = 0; t < tl; t++) thick[tq[t]] = 0;
+      }
+    }
+    const protSeed = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (thick[i] || P.hv.hRed[i] || P.hv.vRed[i]) protSeed[i] = 1;
+    const prot = morphDilate(protSeed, w, h, BOX3);
+    const radS = (-bestAngle * Math.PI) / 180.0;
+    const sinS = Math.sin(radS), cosS = Math.cos(radS);
+    let ssx = 0, ssy = 0, scnt = 0;
+    for (let i = 0; i < n; i++) {
+      if (!targetRegion[i] || !P.maskSl[i] || !P.comp[i] || P.compKind[P.comp[i]] <= 0) continue;
+      const x = (i % w) + ox, y = Math.floor(i / w) + oy;
+      const th = (2 * Math.PI * (x * sinS - y * cosS)) / pitch;
+      ssx += Math.cos(th); ssy += Math.sin(th); scnt++;
+    }
+    const phaseS = scnt > 20 ? (Math.atan2(ssy, ssx) / (2 * Math.PI)) * pitch : null;
+    const phaseB = cnt > 20 ? phase : null;
+    const latThr = Math.max(1.3, thickness * 0.5 + 1.0);
+    const onLattice = (i) => {
+      const x = (i % w) + ox, y = Math.floor(i / w) + oy;
+      if (phaseB !== null) {
+        const u = x * sinA - y * cosA - phaseB;
+        const m = ((u % pitch) + pitch) % pitch;
+        if (Math.min(m, pitch - m) <= latThr) return true;
+      }
+      if (phaseS !== null) {
+        const u = x * sinS - y * cosS - phaseS;
+        const m = ((u % pitch) + pitch) % pitch;
+        if (Math.min(m, pitch - m) <= latThr) return true;
+      }
+      return false;
+    };
+    const keep = new Uint8Array(n);
+    let cleared = 0;
+    for (let i = 0; i < n; i++) {
+      if (!targetRegion[i]) continue;
+      const p = i * 4;
+      const r = data[p], g = data[p + 1], b = data[p + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const rd = r - Math.max(g, b);
+      const lat = mx >= 90 && rd >= 3 && onLattice(i);
+      if (!lat && mx < 125 && (rd < 10 || mx < 75 || (rd < 14 && mx < 100))) { keep[i] = 1; continue; }
+      if (protSeed[i] || (prot[i] && rd > 40 && !P.lineRaw[i])) { keep[i] = 1; continue; }
+      if ((mx - mn) > 50 && !(r === mx && Math.abs(g - b) <= 60)) { keep[i] = 1; continue; }
+      if (!lat && rd < 8 && (mx - mn) < 22 && mx < 215) { keep[i] = 1; continue; }
+      if (r > 247 && g > 247 && b > 247) continue;
+      data[p] = 255; data[p + 1] = 255; data[p + 2] = 255;
+      cleared++;
+    }
+    const seen = new Uint8Array(n);
+    const cq = new Int32Array(n);
+    for (let s0 = 0; s0 < n; s0++) {
+      if (!targetRegion[s0] || seen[s0] || !keep[s0]) continue;
+      let head = 0, tail = 0, outside = false, minMx = 255, tintSum = 0;
+      seen[s0] = 1; cq[tail++] = s0;
+      while (head < tail) {
+        const k = cq[head++];
+        const p = k * 4;
+        const mk = Math.max(data[p], data[p + 1], data[p + 2]);
+        if (mk < minMx) minMx = mk;
+        if (tail <= 12) tintSum += src.data[p] - Math.max(src.data[p + 1], src.data[p + 2]);
+        const x = k % w, y0 = (k - x) / w;
+        for (let dy = -1; dy <= 1; dy++) {
+          const y = y0 + dy;
+          if (y < 0 || y >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            const q = y * w + xx;
+            if (seen[q]) continue;
+            if (!targetRegion[q]) { const pq = q * 4; if (data[pq] < 235 || data[pq + 1] < 235 || data[pq + 2] < 235) outside = true; continue; }
+            if (!keep[q]) continue;
+            seen[q] = 1; cq[tail++] = q;
+          }
+        }
+      }
+      if (outside || tail > 10) continue;
+      const tint = tintSum / tail;
+      if (!((tail <= 2 && minMx > 90) || tint >= 6 || minMx > 170)) continue;
+      for (let t = 0; t < tail; t++) {
+        const p = cq[t] * 4;
+        data[p] = 255; data[p + 1] = 255; data[p + 2] = 255;
+        cleared++;
+      }
+    }
+    await rep(0.88);
+
+    const col = opts.denimColor || DENIM_DEFAULT;
+    const lineW = opts.denimWidth ? Math.max(1.2, Math.min(pitch * 0.45, opts.denimWidth * 1.35)) : Math.max(1.4, Math.min(pitch * 0.4, (thickness / 0.88) * 1.3));
+    const halfW = lineW * 0.5;
+    let painted = 0;
+    for (let y = 0; y < h; y++) {
+      const gy = y + oy;
+      const rowOff = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = rowOff + x;
+        if (!targetRegion[idx]) continue;
+        const pp = idx * 4;
+        if (!(data[pp] > 200 && data[pp + 1] > 200 && data[pp + 2] > 200)) continue;
+        const u = (x + ox) * sinA - gy * cosA - phase;
+        const m = ((u % pitch) + pitch) % pitch;
+        const dist = Math.min(m, pitch - m);
+        const alpha = Math.max(0, Math.min(1, halfW + 0.35 - dist));
+        if (alpha > 0.02) {
+          const p = idx * 4;
+          data[p] = Math.min(data[p], Math.round(255 * (1 - alpha) + col[0] * alpha));
+          data[p + 1] = Math.min(data[p + 1], Math.round(255 * (1 - alpha) + col[1] * alpha));
+          data[p + 2] = Math.min(data[p + 2], Math.round(255 * (1 - alpha) + col[2] * alpha));
+          painted++;
+        }
+      }
+    }
+    await rep(1);
+    return { imageData: out, modified: cleared + painted > 15, mode, pitch, thickness, phase };
+  }
 
   for (let i = 0; i < n; i++) {
     if (!targetRegion[i]) continue;
     const p = i * 4;
     const r = data[p], g = data[p + 1], b = data[p + 2];
-    if ((b - r) > 30) {
-      targetRegion[i] = 0;
-      continue;
-    }
-    if (r > 110 && (r - g) > 20 && (r - b) > 20) {
-      const minGb = Math.min(g, b);
-      const alphaOld = Math.max(0.0, Math.min(1.0, (r - minGb) / 255.0));
+    if ((b - r) > 30) { targetRegion[i] = 0; continue; }
+    if (!hatchPix[i]) continue;
+    if (r > 110 && (r - g) > 20 && (r - b) > 20 && Math.abs(g - b) <= 60) {
+      const alphaOld = Math.max(0.0, Math.min(1.0, (r - Math.min(g, b)) / 255.0));
       data[p] = Math.round(255.0 * (1.0 - alphaOld) + CARO_R * alphaOld);
       data[p + 1] = Math.round(255.0 * (1.0 - alphaOld) + CARO_G * alphaOld);
       data[p + 2] = Math.round(255.0 * (1.0 - alphaOld) + CARO_B * alphaOld);
     }
   }
+  await rep(0.88);
 
   const radSl = (-bestAngle * Math.PI) / 180.0;
-  const sinSl = Math.sin(radSl);
-  const cosSl = Math.cos(radSl);
+  const sinSl = Math.sin(radSl), cosSl = Math.cos(radSl);
   const halfW = thickness * 0.5;
   const halfPitch = pitch * 0.5;
   let anyPainted = false;
-
   for (let y = 0; y < h; y++) {
-    const yTerm = -y * cosSl;
+    const yTerm = -(y + oy) * cosSl;
     const rowOff = y * w;
     for (let x = 0; x < w; x++) {
       const idx = rowOff + x;
       if (!targetRegion[idx]) continue;
-
-      const u = x * sinSl + yTerm;
+      const qp = idx * 4;
+      if (!hatchPix[idx] && !(data[qp] > 200 && data[qp + 1] > 200 && data[qp + 2] > 200)) continue;
+      const u = (x + ox) * sinSl + yTerm;
       const modVal = (((u + halfPitch) % pitch) + pitch) % pitch;
       const distToLine = Math.abs(modVal - halfPitch);
       const alpha = Math.max(0.0, Math.min(1.0, halfW + 0.35 - distToLine));
-
       if (alpha > 0.02) {
         anyPainted = true;
-        const lineR = 255.0 * (1.0 - alpha) + CARO_R * alpha;
-        const lineG = 255.0 * (1.0 - alpha) + CARO_G * alpha;
-        const lineB = 255.0 * (1.0 - alpha) + CARO_B * alpha;
-
         const p = idx * 4;
-        data[p] = Math.min(data[p], Math.round(lineR));
-        data[p + 1] = Math.min(data[p + 1], Math.round(lineG));
-        data[p + 2] = Math.min(data[p + 2], Math.round(lineB));
+        data[p] = Math.min(data[p], Math.round(255.0 * (1.0 - alpha) + CARO_R * alpha));
+        data[p + 1] = Math.min(data[p + 1], Math.round(255.0 * (1.0 - alpha) + CARO_G * alpha));
+        data[p + 2] = Math.min(data[p + 2], Math.round(255.0 * (1.0 - alpha) + CARO_B * alpha));
       }
     }
   }
+  await rep(1);
+  return { imageData: out, modified: anyPainted, mode, pitch, thickness };
+}
 
-  return { imageData: outImageData, modified: anyPainted, pitch, thickness };
+function cropImageData(src, x0, y0, cw, ch) {
+  const out = new ImageData(cw, ch);
+  for (let y = 0; y < ch; y++) {
+    const s = ((y0 + y) * src.width + x0) * 4;
+    out.data.set(src.data.subarray(s, s + cw * 4), y * cw * 4);
+  }
+  return out;
+}
+
+function geodesicGrow(seed, free, w, h, steps) {
+  const n = w * h;
+  const out = new Uint8Array(seed);
+  let front = [];
+  for (let i = 0; i < n; i++) if (out[i]) front.push(i);
+  for (let s = 0; s < steps && front.length; s++) {
+    const next = [];
+    for (const k of front) {
+      const x = k % w;
+      if (x > 0 && !out[k - 1] && free[k - 1]) { out[k - 1] = 1; next.push(k - 1); }
+      if (x < w - 1 && !out[k + 1] && free[k + 1]) { out[k + 1] = 1; next.push(k + 1); }
+      if (k >= w && !out[k - w] && free[k - w]) { out[k - w] = 1; next.push(k - w); }
+      if (k < n - w && !out[k + w] && free[k + w]) { out[k + w] = 1; next.push(k + w); }
+    }
+    front = next;
+  }
+  return out;
+}
+
+function latticeScore(vals, vv) {
+  if (vals.length < 20) return { r: 0, p: 0, run: 0 };
+  const N = vals.length;
+  let mn = Infinity, mx = -Infinity;
+  for (const v of vals) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  const pMax = Math.min(24, (mx - mn) / 2.5);
+  if (pMax < 4) return { r: 0, p: 0, run: 0 };
+  const step = N > 4000 ? Math.ceil(N / 4000) : 1;
+  let best = 0, bp = 0, bph = 0;
+  for (let p = 4; p <= pMax; p += 0.2) {
+    const k = (2 * Math.PI) / p;
+    let c = 0, s = 0, m = 0;
+    for (let i = 0; i < N; i += step) { c += Math.cos(k * vals[i]); s += Math.sin(k * vals[i]); m++; }
+    const r = Math.hypot(c, s) / m;
+    if (r > best) { best = r; bp = p; bph = Math.atan2(s, c) / k; }
+  }
+  let run = 0;
+  if (vv && bp) {
+    const lines = new Map();
+    for (let i = 0; i < N; i++) {
+      const j = Math.round((vals[i] - bph) / bp);
+      let a = lines.get(j);
+      if (!a) { a = []; lines.set(j, a); }
+      a.push(vv[i]);
+    }
+    const runs = [];
+    for (const a of lines.values()) {
+      if (a.length < 3) continue;
+      a.sort((x, y) => x - y);
+      let longest = 0, st = a[0];
+      for (let i = 1; i < a.length; i++) {
+        if (a[i] - a[i - 1] > 3) { longest = Math.max(longest, a[i - 1] - st); st = a[i]; }
+      }
+      longest = Math.max(longest, a[a.length - 1] - st);
+      runs.push([longest, a.length]);
+    }
+    runs.sort((x, y) => x[0] - y[0]);
+    let tot = 0;
+    for (const r of runs) tot += r[1];
+    let accN = 0;
+    for (const r of runs) { accN += r[1]; if (accN >= tot / 2) { run = r[0]; break; } }
+  }
+  return { r: best, p: bp, run };
+}
+
+function isHatchLattice(uB, vB, uS, vS) {
+  const ok = (u, v) => {
+    if (u.length < 20) return false;
+    const L = latticeScore(u, v);
+    return L.p > 0 && L.r >= 0.5 && L.run >= 2.1 * L.p;
+  };
+  return ok(uB, vB) || ok(uS, vS);
+}
+
+function latticeBoth(uB, vB, uS, vS) {
+  const ok = (u, v) => {
+    if (u.length < 20) return false;
+    const L = latticeScore(u, v);
+    return L.p > 0 && L.r >= 0.5 && L.run >= 2.1 * L.p;
+  };
+  return { b: ok(uB, vB), s: ok(uS, vS) };
+}
+
+function periodicPeaks(vals, maxBin) {
+  if (vals.length < 20) return 0;
+  let mn = Infinity, mx = -Infinity;
+  for (const v of vals) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  const len = Math.floor(mx - mn) + 3;
+  if (len < 8 || len > maxBin) return 0;
+  const hist = new Float64Array(len);
+  for (const v of vals) hist[Math.round(v - mn) + 1]++;
+  const sm = new Float64Array(len);
+  for (let i = 1; i < len - 1; i++) sm[i] = hist[i - 1] * 0.25 + hist[i] * 0.5 + hist[i + 1] * 0.25;
+  let top = 0;
+  for (let i = 0; i < len; i++) if (sm[i] > top) top = sm[i];
+  const peaks = [];
+  for (let i = 1; i < len - 1; i++) {
+    if (sm[i] >= 0.2 * top && sm[i] >= sm[i - 1] && sm[i] > sm[i + 1]) {
+      if (peaks.length && i - peaks[peaks.length - 1] < 3) { if (sm[i] > sm[peaks[peaks.length - 1]]) peaks[peaks.length - 1] = i; }
+      else peaks.push(i);
+    }
+  }
+  if (peaks.length < 3) return 0;
+  const gaps = [];
+  for (let i = 1; i < peaks.length; i++) gaps.push(peaks[i] - peaks[i - 1]);
+  const sg = gaps.slice().sort((a, b) => a - b);
+  const med = sg[Math.floor(sg.length / 2)];
+  if (med < 3 || med > 32) return 0;
+  let reg = 0;
+  for (const g of gaps) { const r = g / med; if (Math.abs(r - Math.round(r)) < 0.3 && Math.round(r) <= 3) reg++; }
+  return reg >= 0.6 * gaps.length ? peaks.length : 0;
+}
+
+function labelWalls(wallC, w, h) {
+  const n = w * h;
+  const lab = new Int32Array(n);
+  const boxes = [null];
+  const q = new Int32Array(n);
+  let id = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (!wallC[s0] || lab[s0]) continue;
+    id++;
+    let head = 0, tail = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    lab[s0] = id; q[tail++] = s0;
+    while (head < tail) {
+      const k = q[head++];
+      const x = k % w, y = (k - x) / w;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+        const j = ny * w + nx;
+        if (wallC[j] && !lab[j]) { lab[j] = id; q[tail++] = j; }
+      }
+    }
+    boxes.push({ x0, x1, y0, y1 });
+  }
+  return { lab, boxes };
+}
+
+function frameInterior(solid, wls, w, h, rectClip) {
+  let best = null;
+  for (const wl of wls) {
+    const r = frameInteriorOne(solid, wl, w, h, rectClip);
+    if (r && (!best || r.total > best.total)) best = r;
+  }
+  return best ? best.R : null;
+}
+
+function frameInteriorOne(solid, wl, w, h, rectClip) {
+  const n = w * h;
+  let sx0 = w, sx1 = 0, sy0 = h, sy1 = 0, sArea = 0;
+  for (let k = 0; k < n; k++) {
+    if (!solid[k]) continue;
+    sArea++;
+    const x = k % w, y = (k - x) / w;
+    if (x < sx0) sx0 = x; if (x > sx1) sx1 = x; if (y < sy0) sy0 = y; if (y > sy1) sy1 = y;
+  }
+  if (!sArea) return null;
+  const sbw = sx1 - sx0 + 1, sbh = sy1 - sy0 + 1;
+  const keep = new Set();
+  for (let k = 0; k < n; k++) {
+    if (!solid[k]) continue;
+    const x = k % w, y = (k - x) / w;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+      const L = wl.lab[ny * w + nx];
+      if (!L || keep.has(L)) continue;
+      const b = wl.boxes[L];
+      if ((b.x1 - b.x0 + 1) >= 0.7 * sbw || (b.y1 - b.y0 + 1) >= 0.7 * sbh) keep.add(L);
+    }
+  }
+  if (!keep.size) return null;
+  const F0 = new Uint8Array(n);
+  for (let k = 0; k < n; k++) if (wl.lab[k] && keep.has(wl.lab[k])) F0[k] = 1;
+  const a = holesOf(F0, solid, sArea, w, h, rectClip);
+  return a;
+}
+
+function holesOf(F, solid, sArea, w, h, rectClip) {
+  const n = w * h;
+  const outside = new Uint8Array(n);
+  const q = new Int32Array(n);
+  let head = 0, tail = 0;
+  const push = (k) => { if (!F[k] && !outside[k]) { outside[k] = 1; q[tail++] = k; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (head < tail) {
+    const k = q[head++];
+    const x = k % w;
+    if (x > 0) push(k - 1);
+    if (x < w - 1) push(k + 1);
+    if (k >= w) push(k - w);
+    if (k < n - w) push(k + w);
+  }
+  const hl = new Int32Array(n);
+  const R = new Uint8Array(n);
+  let id = 0, total = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (F[s0] || outside[s0] || hl[s0]) continue;
+    id++;
+    head = 0; tail = 0;
+    let overlap = 0, outRect = 0;
+    hl[s0] = id; q[tail++] = s0;
+    while (head < tail) {
+      const k = q[head++];
+      if (solid[k]) overlap++;
+      if (!rectClip[k]) outRect++;
+      const x = k % w;
+      const nb = [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k >= w ? k - w : -1, k < n - w ? k + w : -1];
+      for (const j of nb) if (j >= 0 && !F[j] && !outside[j] && !hl[j]) { hl[j] = id; q[tail++] = j; }
+    }
+    if (overlap >= 0.3 * tail || overlap >= 0.5 * sArea) {
+      if (outRect > 0.1 * tail) continue;
+      for (let t = 0; t < tail; t++) R[q[t]] = 1;
+      total += tail;
+    }
+  }
+  if (!total || total > 3 * sArea + 400) return null;
+  for (let k = 0; k < n; k++) if (!rectClip[k]) R[k] = 0;
+  return { R, total };
+}
+
+function buildParts(P, rectClip, opts = {}) {
+  const loose = !!opts.loose;
+  const { w, h, n, data, hv } = P;
+  const hvAll = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (hv.hRed[i] || hv.vRed[i]) hvAll[i] = 1;
+  const hvNear = morphDilate(morphDilate(hvAll, w, h, BOX3), w, h, BOX3);
+  const hatch = new Uint8Array(n);
+  const idxs = [];
+  for (let i = 0; i < n; i++) {
+    if (!rectClip[i] || hvNear[i]) continue;
+    if (P.maskBs[i] || (P.redMask[i] && P.comp[i] && P.compKind[P.comp[i]] > 0)) { hatch[i] = 1; idxs.push(i); }
+  }
+  if (idxs.length < 12) return [];
+  const g = measureExactPerImageGeometry(data, P.maskBs, w, h, [{ area: idxs.length, indices: idxs }], P.angle);
+  const pitch = g.found ? g.pitch : 8;
+  const r = Math.max(4, Math.min(12, Math.round(pitch * 0.8)));
+  const hull = closeSquare(hatch, w, h, r);
+  const wall = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    if (!P.redMask[i] && isWallPx(data, p, 150)) wall[i] = 1;
+  }
+  const wallC = new Uint8Array(wall);
+  for (const [ang, len] of [[0, 9], [90, 9], [45, 5], [-45, 5]]) {
+    const offs = buildLineOffsets(len, ang);
+    const c = morphErode(morphDilate(wall, w, h, offs), w, h, offs);
+    for (let i = 0; i < n; i++) if (c[i]) wallC[i] = 1;
+  }
+  const free = new Uint8Array(n);
+  const seed = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!rectClip[i] || wallC[i]) continue;
+    free[i] = 1;
+    if (hull[i]) seed[i] = 1;
+  }
+  const grown = geodesicGrow(seed, free, w, h, 2 * r + 4);
+  const sl = cleanSlMask(P);
+  const comp = new Int32Array(n);
+  const queue = new Int32Array(n);
+  const stampArr = new Int32Array(P.compKind.length);
+  const uSum = new Float64Array(P.compKind.length), uCnt = new Int32Array(P.compKind.length);
+  const radA = (P.angle * Math.PI) / 180, sA = Math.sin(radA), cA = Math.cos(radA);
+  const radB = (-P.angle * Math.PI) / 180, sB = Math.sin(radB), cB = Math.cos(radB);
+  const maxBin = Math.ceil(Math.hypot(w, h)) + 4;
+  const owner = new Int32Array(n);
+  const fq = new Int32Array(n);
+  const parts = [];
+  const comps = [];
+  let id = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (!grown[s0] || comp[s0]) continue;
+    id++;
+    let head = 0, tail = 0, hits = 0, bs = 0, sc = 0, distinct = 0, frags = 0, mesh = false, red = 0, oth = 0;
+    const uB = [], uS = [], vB = [], vS = [];
+    comp[s0] = id; queue[tail++] = s0;
+    while (head < tail) {
+      const k = queue[head++];
+      const x = k % w, y = (k - x) / w;
+      if (hatch[k]) {
+        hits++;
+        if (P.maskBs[k]) { bs++; uB.push(x * sA - y * cA); vB.push(x * cA + y * sA); }
+        if (sl[k]) { sc++; uS.push(x * sB - y * cB); vS.push(x * cB + y * sB); }
+        const c = P.comp[k];
+        if (c && P.compKind[c] > 0 && stampArr[c] !== id) {
+          stampArr[c] = id;
+          if (P.compKind[c] === 3) frags++; else distinct++;
+          if (P.compKind[c] === 2) mesh = true;
+        }
+        if (c && P.compKind[c] === 1 && P.maskBs[k]) { uSum[c] += x * sA - y * cA; uCnt[c]++; }
+      }
+      if (x > 0 && grown[k - 1] && !comp[k - 1]) { comp[k - 1] = id; queue[tail++] = k - 1; }
+      if (x < w - 1 && grown[k + 1] && !comp[k + 1]) { comp[k + 1] = id; queue[tail++] = k + 1; }
+      if (k >= w && grown[k - w] && !comp[k - w]) { comp[k - w] = id; queue[tail++] = k - w; }
+      if (k < n - w && grown[k + w] && !comp[k + w]) { comp[k + w] = id; queue[tail++] = k + w; }
+    }
+    const region = queue.slice(0, tail);
+    const rec = { id, region, hits, bs, sc, ok: false };
+    comps.push(rec);
+    if (!loose && hits >= 60 && !isHatchLattice(uB, vB, uS, vS)) continue;
+    if (loose) { if (hits >= 8 && tail >= 25) rec.ok = true; continue; }
+    if (hits < 10 || tail < 30 || bs < 5) continue;
+    let ok = mesh;
+    if (!ok && distinct >= 3) {
+      const us = [];
+      for (let q = 0; q < tail; q++) {
+        const c = P.comp[queue[q]];
+        if (c && P.compKind[c] === 1 && uCnt[c] && stampArr[c] === id) { us.push(uSum[c] / uCnt[c]); uCnt[c] = 0; }
+      }
+      us.sort((a, b) => a - b);
+      const gaps = [];
+      for (let q = 1; q < us.length; q++) { const gp = us[q] - us[q - 1]; if (gp > 1.5) gaps.push(gp); }
+      if (gaps.length >= 2) {
+        const sg = gaps.slice().sort((a, b) => a - b);
+        const med = sg[Math.floor(sg.length / 2)];
+        let reg = 0;
+        for (const gp of gaps) { const ratio = gp / med; if (Math.abs(ratio - Math.round(ratio)) < 0.3 && Math.round(ratio) <= 3) reg++; }
+        ok = med >= 3 && med <= 32 && reg >= 0.6 * gaps.length;
+      }
+    }
+    const pB = periodicPeaks(uB, maxBin);
+    if (!ok && pB >= 3) {
+      if (frags + distinct >= 2 && hits >= 0.12 * tail && periodicPeaks(uS, maxBin) >= 3) { ok = true; rec.viaFrag = true; }
+      else if (distinct >= 3) ok = true;
+    }
+    rec.ok = ok;
+  }
+  const labelMap = new Int32Array(n);
+  const acc = comps.filter((c) => c.ok);
+  if (!acc.length) return [];
+  acc.forEach((c, ai) => { for (const k of c.region) labelMap[k] = ai + 1; });
+  let fr = [];
+  for (let i = 0; i < n; i++) if (labelMap[i]) fr.push(i);
+  for (let st = 0; st < 7 && fr.length; st++) {
+    const nx = [];
+    for (const k of fr) {
+      const x = k % w;
+      const nb = [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k >= w ? k - w : -1, k < n - w ? k + w : -1];
+      for (const q of nb) if (q >= 0 && rectClip[q] && !labelMap[q]) { labelMap[q] = labelMap[k]; nx.push(q); }
+    }
+    fr = nx;
+  }
+  const wls = [labelWalls(wall, w, h), labelWalls(wallC, w, h)];
+  for (const a of acc) {
+    const region = a.region, tail = region.length, bs = a.bs, sc = a.sc, viaFrag = !!a.viaFrag;
+    let head2 = 0, tail2 = 0, touches = false, clash = false;
+    const pid = parts.length + 1;
+    for (const k of region) { if (owner[k] && owner[k] !== pid) clash = true; owner[k] = pid; fq[tail2++] = k; }
+    const limit = Math.max(tail * 3, 400);
+    while (head2 < tail2 && tail2 < limit) {
+      const k = fq[head2++];
+      const x = k % w;
+      const nb = [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k >= w ? k - w : -1, k < n - w ? k + w : -1];
+      for (const q of nb) {
+        if (q < 0 || !rectClip[q]) { touches = true; continue; }
+        if (!free[q] || owner[q] === pid) continue;
+        if (owner[q]) clash = true;
+        owner[q] = pid; fq[tail2++] = q;
+      }
+    }
+    if (head2 < tail2) touches = true;
+    const pm = new Uint8Array(n);
+    if (!touches && !clash) for (let q = 0; q < tail2; q++) pm[fq[q]] = 1;
+    else {
+      for (let q = 0; q < tail2; q++) if (owner[fq[q]] === pid) owner[fq[q]] = 0;
+      for (const k of region) { pm[k] = 1; owner[k] = pid; }
+    }
+    let bTot = 0, bWall = 0;
+    for (let k = 0; k < n; k++) {
+      if (!pm[k]) continue;
+      const x = k % w;
+      const nb = [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k >= w ? k - w : -1, k < n - w ? k + w : -1];
+      for (const q of nb) {
+        if (q >= 0 && pm[q]) continue;
+        bTot++;
+        if (q < 0 || !rectClip[q] || wallC[q]) bWall++;
+        else {
+          const qx = q % w;
+          let hit = false;
+          for (let dy = -2; dy <= 2 && !hit; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const xx = qx + dx, yy = (q - qx) / w + dy;
+            if (xx >= 0 && xx < w && yy >= 0 && yy < h && wallC[yy * w + xx]) { hit = true; break; }
+          }
+          if (hit) bWall++;
+        }
+      }
+    }
+    if (!loose && bTot && bWall < (viaFrag ? 0.75 : 0.4) * bTot) { for (let k = 0; k < n; k++) if (owner[k] === pid) owner[k] = 0; continue; }
+    const solid = morphClose7x7(pm, w, h);
+    fillEnclosedHoles(solid, w, h);
+    const fi = frameInterior(solid, wls, w, h, rectClip);
+    if (fi) for (let k = 0; k < n; k++) if (fi[k]) solid[k] = 1;
+    const near = morphDilate(morphDilate(solid, w, h, BOX3), w, h, BOX3);
+    const disp0 = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (solid[i] || (near[i] && wallC[i])) disp0[i] = 1;
+    const disp = closeSquare(disp0, w, h, 4);
+    fillEnclosedHoles(disp, w, h);
+    let cnt = 0;
+    for (let i = 0; i < n; i++) {
+      if (!rectClip[i]) { solid[i] = 0; disp[i] = 0; }
+      else if (disp[i]) cnt++;
+    }
+    if (!cnt || (!loose && cnt < 250)) continue;
+    parts.push({ mask: solid, disp, count: cnt, type: sc >= 0.25 * bs ? "coolcloth" : "denim" });
+  }
+  return parts;
+}
+
+function summarizeParts(rg) {
+  const d = rg.parts.filter((p) => p.type === "denim").length;
+  const c = rg.parts.length - d;
+  let da = 0, ca = 0;
+  for (const p of rg.parts) { if (p.type === "denim") da += p.count; else ca += p.count; }
+  rg.nDenim = d; rg.nCool = c;
+  rg.type = rg.parts.length ? (da >= ca ? "denim" : "coolcloth") : "none";
+}
+
+function analyzeRegion(base, rg) {
+  const r = rg.rect;
+  const cx0 = Math.max(0, r.x0 - AREA_PAD);
+  const cy0 = Math.max(0, r.y0 - AREA_PAD);
+  const cx1 = Math.min(base.width, r.x1 + AREA_PAD);
+  const cy1 = Math.min(base.height, r.y1 + AREA_PAD);
+  const cw = Math.max(1, cx1 - cx0), ch = Math.max(1, cy1 - cy0);
+  const crop = cropImageData(base, cx0, cy0, cw, ch);
+  const rectClip = new Uint8Array(cw * ch);
+  for (let y = r.y0 - cy0; y < r.y1 - cy0; y++) {
+    if (y < 0 || y >= ch) continue;
+    rectClip.fill(1, y * cw + Math.max(0, r.x0 - cx0), y * cw + Math.min(cw, r.x1 - cx0));
+  }
+  const P = analyzePattern(crop);
+  const parts = P && P.bsCount >= 12 ? buildParts(P, rectClip) : [];
+  const mask = new Uint8Array(cw * ch);
+  let maskCount = 0;
+  for (const p of parts) for (let i = 0; i < mask.length; i++) if (p.disp[i] && !mask[i]) { mask[i] = 1; maskCount++; }
+  let minX = cw, minY = ch, maxX = -1, maxY = -1;
+  if (maskCount) {
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        if (!mask[y * cw + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  rg.cx0 = cx0; rg.cy0 = cy0; rg.cw = cw; rg.ch = ch;
+  rg.parts = parts;
+  rg.mask = maskCount ? mask : null;
+  rg.maskCount = maskCount;
+  rg.snapBox = maskCount ? { x0: cx0 + minX, y0: cy0 + minY, x1: cx0 + maxX + 1, y1: cy0 + maxY + 1 } : null;
+  summarizeParts(rg);
+  rg._fill = null;
+  rg._edges = {};
+}
+
+function getDenimColor(item) {
+  if (item.denimColor) return item.denimColor;
+  const d = item.origData.data;
+  const n = item.width * item.height;
+  const step = Math.max(1, Math.floor(n / 400000));
+  const arr = [];
+  for (let i = 0; i < n; i += step) {
+    const p = i * 4;
+    const r = d[p], g = d[p + 1], b = d[p + 2];
+    if (r > 170 && r - Math.max(g, b) >= 140) arr.push([r - Math.max(g, b), r, g, b]);
+  }
+  if (arr.length < 30) {
+    item.denimColor = DENIM_DEFAULT;
+  } else {
+    arr.sort((a, b) => b[0] - a[0]);
+    const top = arr.slice(0, Math.max(10, Math.floor(arr.length * 0.25)));
+    const med = (k) => top.map((v) => v[k]).sort((a, b) => a - b)[Math.floor(top.length / 2)];
+    item.denimColor = [med(1), med(2), med(3)];
+  }
+  return item.denimColor;
 }
 
 function loadFileToImageData(file) {
@@ -903,11 +1810,11 @@ async function handleEntriesLoaded(entriesList) {
     state.items.map((it) => `${it.relPath}::${it.file.size}::${it.file.lastModified}`)
   );
 
-  let added = 0;
+  let added = 0, dupCount = 0;
   for (let i = 0; i < validFiles.length; i++) {
     const { file, relPath } = validFiles[i];
     const uniqueKey = `${relPath}::${file.size}::${file.lastModified}`;
-    if (existingKeys.has(uniqueKey)) continue;
+    if (existingKeys.has(uniqueKey)) { dupCount++; continue; }
 
     if (relPath.includes("/")) {
       state.rootFolderNames.add(relPath.split("/")[0]);
@@ -927,7 +1834,13 @@ async function handleEntriesLoaded(entriesList) {
         origData: imageData,
         procData: null,
         thumbUrl,
-        geomInfo: ""
+        geomInfo: "",
+        resultLabel: "",
+        regions: [],
+        history: [],
+        geom: null,
+        denimColor: null,
+        denimWidth: 0
       });
       existingKeys.add(uniqueKey);
       added++;
@@ -941,123 +1854,280 @@ async function handleEntriesLoaded(entriesList) {
   if (state.selectedIndex === -1 && state.filteredIndices.length > 0) {
     selectItem(state.filteredIndices[0]);
   }
-  el.statusBarText.textContent = `ADDED ${added} FILE(S) | TOTAL: ${state.items.length}`;
+  const skipped = entriesList.length - validFiles.length + (validFiles.length - added - dupCount);
+  el.statusBarText.textContent = `ADDED ${added} FILE(S) | TOTAL: ${state.items.length}` + (skipped > 0 ? ` | SKIPPED ${skipped} (not a readable image)` : "") + (dupCount ? ` | ${dupCount} ALREADY IN LIST` : "");
 }
 
-async function traverseDataTransferItems(dataTransferItems) {
-  const results = [];
+function working(item) {
+  return item.procData || item.origData;
+}
 
-  const readAllEntries = (dirReader) => {
-    return new Promise((resolve) => {
-      const all = [];
-      const readBatch = () => {
-        dirReader.readEntries((batch) => {
-          if (!batch.length) {
-            resolve(all);
-          } else {
-            all.push(...batch);
-            readBatch();
-          }
-        });
-      };
-      readBatch();
-    });
-  };
+function getConvMap(item) {
+  if (!item.convMap) item.convMap = new Uint8Array(item.width * item.height);
+  return item.convMap;
+}
 
-  const traverseEntry = async (entry, pathPrefix) => {
-    if (entry.isFile) {
-      await new Promise((resolve) => {
-        entry.file((file) => {
-          const relPath = pathPrefix ? `${pathPrefix}/${file.name}` : file.name;
-          results.push({ file, relPath });
-          resolve();
-        });
-      });
-    } else if (entry.isDirectory) {
-      const dirReader = entry.createReader();
-      const children = await readAllEntries(dirReader);
-      const nextPrefix = pathPrefix ? `${pathPrefix}/${entry.name}` : entry.name;
-      for (const child of children) {
-        await traverseEntry(child, nextPrefix);
-      }
+function modeCode(mode) {
+  return mode === "toDenim" ? 1 : 2;
+}
+
+function markChanges(item, before, after, x0, y0, cw, ch, code) {
+  const cm = getConvMap(item);
+  const W = item.width;
+  const a = before.data, b = after.data;
+  let n = 0;
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const p = (y * cw + x) * 4;
+      if (a[p] === b[p] && a[p + 1] === b[p + 1] && a[p + 2] === b[p + 2]) continue;
+      const g = (y0 + y) * W + x0 + x;
+      if (!cm[g]) cm[g] = code;
+      n++;
     }
-  };
-
-  const entries = [];
-  for (let i = 0; i < dataTransferItems.length; i++) {
-    const entry = dataTransferItems[i].webkitGetAsEntry ? dataTransferItems[i].webkitGetAsEntry() : null;
-    if (entry) entries.push(entry);
   }
+  return n;
+}
 
-  for (const entry of entries) {
-    await traverseEntry(entry, "");
+function restoreMarked(item, work, code, gx0, gy0, cw, ch, localMask, snap) {
+  const cm = item.convMap;
+  if (!cm) return 0;
+  const ref = snap || cm;
+  const W = item.width;
+  const o = item.origData.data, d = work.data;
+  let n = 0;
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      if (localMask && !localMask[y * cw + x]) continue;
+      const g = (gy0 + y) * W + gx0 + x;
+      if (cm[g] !== code || ref[g] !== code) continue;
+      const p = g * 4;
+      d[p] = o[p]; d[p + 1] = o[p + 1]; d[p + 2] = o[p + 2]; d[p + 3] = o[p + 3];
+      cm[g] = 0;
+      n++;
+    }
   }
-  return results;
+  return n;
+}
+
+function restoreZone(item, rg, partMask) {
+  const cw = rg.cw, ch = rg.ch, n = cw * ch;
+  const o = item.origData.data, W = item.width;
+  const free = new Uint8Array(n);
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const p = ((rg.cy0 + y) * W + rg.cx0 + x) * 4;
+      const r = o[p], g = o[p + 1], b = o[p + 2];
+      const dark = r < 150 && g < 150 && b < 150 && (r - Math.max(g, b)) < 12;
+      if (!dark) free[y * cw + x] = 1;
+    }
+  }
+  const z = geodesicGrow(partMask, free, cw, ch, cw + ch);
+  for (let i = 0; i < n; i++) if (partMask[i]) z[i] = 1;
+  const dz = morphDilate(z, cw, ch, BOX3);
+  return dz;
+}
+
+function batchLabel(mode) {
+  return mode === "toDenim" ? "COOL CLOTH → DENIM" : "DENIM → COOL CLOTH";
+}
+
+function currentItem() {
+  return state.selectedIndex >= 0 ? state.items[state.selectedIndex] : null;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function confirmDialog({ title, message, okText, thumb }) {
+  return new Promise((resolve) => {
+    el.modalTitle.textContent = title;
+    el.modalMsg.innerHTML = message;
+    el.modalOk.innerHTML = `${escapeHtml(okText || "Remove")} <kbd>↵</kbd>`;
+    if (thumb) {
+      el.modalThumb.style.display = "flex";
+      el.modalThumb.innerHTML = `<img src="${thumb}" style="max-width:100%;max-height:100%;object-fit:contain">`;
+    } else {
+      el.modalThumb.style.display = "none";
+      el.modalThumb.innerHTML = "";
+    }
+    el.modal.style.display = "flex";
+    state.modalOpen = true;
+    const close = (val) => {
+      el.modal.style.display = "none";
+      state.modalOpen = false;
+      el.modalOk.onclick = null;
+      el.modalCancel.onclick = null;
+      el.modal.onclick = null;
+      window.removeEventListener("keydown", onKey, true);
+      resolve(val);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); close(true); }
+    };
+    el.modalOk.onclick = () => close(true);
+    el.modalCancel.onclick = () => close(false);
+    el.modal.onclick = (e) => { if (e.target === el.modal) close(false); };
+    window.addEventListener("keydown", onKey, true);
+    setTimeout(() => el.modalOk.focus(), 0);
+  });
 }
 
 function updateKPIs() {
   const total = state.items.length;
   const converted = state.items.filter((it) => it.status === "CONVERTED").length;
   const unchanged = state.items.filter((it) => it.status === "UNCHANGED").length;
-  const done = converted + unchanged;
-
   el.kpiTotal.textContent = total;
   el.kpiConverted.textContent = converted;
   el.kpiUnchanged.textContent = unchanged;
-  el.progressBar.style.width = total > 0 ? `${(done / total) * 100}%` : "0%";
+  el.progressBar.style.width = total > 0 ? `${((converted + unchanged) / total) * 100}%` : "0%";
 }
 
 function applyFilter() {
   const q = el.searchInput.value.trim().toLowerCase();
   state.filteredIndices = [];
   for (let i = 0; i < state.items.length; i++) {
-    if (!q || state.items[i].relPath.toLowerCase().includes(q)) {
-      state.filteredIndices.push(i);
-    }
+    if (!q || state.items[i].relPath.toLowerCase().includes(q)) state.filteredIndices.push(i);
   }
   el.sidebarCount.textContent = `${state.filteredIndices.length}/${state.items.length}`;
   renderSidebar();
 }
 
+function badgeFor(item) {
+  const b = (cls, txt) => `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full shrink-0 ${cls}">${txt}</span>`;
+  if (item.status === "CONVERTED") {
+    if (item.resultLabel === "DENIM") return b("bg-rose-100 text-rose-700", "DENIM");
+    if (item.resultLabel === "REGION") return b("bg-violet-100 text-violet-700", "REGION EDIT");
+    return b("bg-sky-100 text-sky-700", "COOL CLOTH");
+  }
+  if (item.status === "UNCHANGED") return b("bg-emerald-100 text-emerald-700", "UNCHANGED");
+  return b("bg-slate-100 text-slate-500", "PENDING");
+}
+
 function renderSidebar() {
   el.sidebarList.innerHTML = "";
   const frag = document.createDocumentFragment();
-
   for (const idx of state.filteredIndices) {
     const item = state.items[idx];
     const isSel = idx === state.selectedIndex;
-
     const card = document.createElement("div");
-    card.className = `p-2.5 rounded-xl border-2 cursor-pointer transition shadow-2xs ${
-      isSel ? "bg-orange-50/70 border-orange-500" : "bg-white border-slate-200/80 hover:border-orange-300"
-    }`;
+    card.className = `p-2.5 rounded-xl border-2 cursor-pointer transition shadow-sm ${isSel ? "bg-orange-50/70 border-orange-500" : "bg-white border-slate-200/80 hover:border-orange-300"}`;
     card.onclick = () => selectItem(idx);
-
-    let badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-slate-100 text-slate-500">PENDING</span>`;
-    if (item.status === "CONVERTED") {
-      badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-orange-100 text-orange-700">COOL-CLOTH</span>`;
-    } else if (item.status === "UNCHANGED") {
-      badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-emerald-100 text-emerald-700">UNCHANGED</span>`;
-    }
-
     const parts = item.relPath.split("/");
     const subFolder = parts.length > 1 ? "/" + parts.slice(0, -1).join("/") : "/";
-
+    const regTag = item.regions.length ? ` &bull; ${item.regions.length} region` : "";
     card.innerHTML = `
       <div class="flex items-center justify-between gap-1 mb-1">
-        <span class="text-xs font-bold text-slate-800 truncate" title="${item.name}">#${idx + 1} ${item.name}</span>
-        ${badgeHtml}
+        <span class="text-xs font-bold text-slate-800 truncate" title="${escapeHtml(item.name)}">#${idx + 1} ${escapeHtml(item.name)}</span>
+        ${badgeFor(item)}
       </div>
-      <div class="text-[10px] font-mono text-slate-400 truncate mb-2" title="${item.relPath}">
-        ${subFolder} &bull; ${item.width}x${item.height}
-      </div>
-      <div class="w-full h-28 bg-slate-50 border border-slate-100 rounded-lg overflow-hidden flex items-center justify-center">
-        <img src="${item.thumbUrl}" class="max-w-full max-h-full object-contain">
-      </div>
-    `;
+      <div class="text-[10px] font-mono text-slate-400 truncate mb-2" title="${escapeHtml(item.relPath)}">${escapeHtml(subFolder)} &bull; ${item.width}x${item.height}${regTag}</div>
+      <div class="thumb-wrap relative w-full h-28 bg-slate-50 border border-slate-100 rounded-lg overflow-hidden flex items-center justify-center">
+        <img src="${item.thumbUrl}" class="max-w-full max-h-full object-contain" draggable="false">
+        <button type="button" class="thumb-del" title="Remove from list">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>`;
+    card.querySelector(".thumb-del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      requestRemoveItem(item);
+    });
     frag.appendChild(card);
   }
   el.sidebarList.appendChild(frag);
+}
+
+function rebuildRootFolders() {
+  state.rootFolderNames = new Set();
+  for (const it of state.items) if (it.relPath.includes("/")) state.rootFolderNames.add(it.relPath.split("/")[0]);
+}
+
+async function requestRemoveItem(item) {
+  if (state.isProcessing || state.isLoading) return;
+  const ok = await confirmDialog({
+    title: "Remove this image?",
+    message: `<b class="text-slate-700">${escapeHtml(item.relPath)}</b> will be removed from the list. Its converted result and regions will be discarded.`,
+    okText: "Remove",
+    thumb: item.thumbUrl
+  });
+  if (!ok) return;
+  const idx = state.items.indexOf(item);
+  if (idx < 0) return;
+  state.items.splice(idx, 1);
+  if (state.selectedIndex === idx) state.selectedIndex = state.items.length ? Math.min(idx, state.items.length - 1) : -1;
+  else if (state.selectedIndex > idx) state.selectedIndex--;
+  rebuildRootFolders();
+  state.fitMode = true;
+  state.panX = 0;
+  state.panY = 0;
+  updateKPIs();
+  applyFilter();
+  rebuildPopups();
+  renderViewport();
+  el.statusBarText.textContent = `REMOVED: ${item.relPath} | TOTAL: ${state.items.length}`;
+}
+
+async function requestClearAll() {
+  if (state.isProcessing || state.isLoading || !state.items.length) return;
+  const ok = await confirmDialog({
+    title: "Clear all images?",
+    message: `All <b class="text-slate-700">${state.items.length}</b> image(s) will be removed from the list. Converted results and regions will be discarded.`,
+    okText: "Clear All"
+  });
+  if (!ok) return;
+  state.items = [];
+  state.filteredIndices = [];
+  state.selectedIndex = -1;
+  state.rootFolderNames.clear();
+  el.kpiElapsed.textContent = "0.00 s";
+  el.kpiSpeed.textContent = "0.0 files/s";
+  updateKPIs();
+  applyFilter();
+  rebuildPopups();
+  renderViewport();
+  el.statusBarText.textContent = "LIST CLEARED";
+}
+
+function refreshToolUI() {
+  const item = currentItem();
+  const nReg = item ? item.regions.length : 0;
+  el.toolPan.classList.toggle("active", state.tool === "pan");
+  el.toolRect.classList.toggle("active", state.tool === "rect");
+  el.btnBatchCaro.classList.toggle("active", state.batchMode === "toCaro");
+  el.btnBatchDenim.classList.toggle("active", state.batchMode === "toDenim");
+  el.btnConvertCurrentText.textContent = state.batchMode === "toDenim" ? "Image → Denim" : "Image → Cool Cloth";
+  el.regionCount.textContent = `${nReg} region${nReg === 1 ? "" : "s"}`;
+  el.regionCount.className = `px-2 h-[26px] inline-flex items-center text-[11px] font-mono font-bold rounded-lg border whitespace-nowrap ${nReg ? "bg-orange-50 text-orange-700 border-orange-200" : "bg-slate-100 text-slate-500 border-slate-200"}`;
+  const convertible = item ? item.regions.filter((r) => r.type === "denim" || r.type === "coolcloth").length : 0;
+  el.btnSwapAll.disabled = state.isProcessing || convertible === 0;
+  el.btnClearRegions.disabled = state.isProcessing || nReg === 0;
+  el.btnUndo.disabled = state.isProcessing || !item || !item.history.length;
+  el.btnReset.disabled = state.isProcessing || !item || !item.procData;
+  el.btnConvertCurrent.disabled = state.isProcessing || !item;
+  el.btnExportCurrent.disabled = !item;
+  el.btnConvertAll.disabled = state.isProcessing || !state.items.length;
+  el.btnDownloadAll.disabled = state.isProcessing || !state.items.length;
+  el.btnClearList.disabled = state.isProcessing || !state.items.length;
+  el.btnStop.disabled = !state.isProcessing;
+  el.btnCompare.classList.toggle("active", state.compareMode);
+  el.btnToggleSingle.textContent = state.showOriginalSingle ? "Original" : "Result";
+  el.btnToggleSingle.classList.toggle("active", state.showOriginalSingle && !state.compareMode);
+  updateCursor();
+}
+
+function updateCursor() {
+  const c = el.viewportContainer;
+  if (state.isPanning) c.style.cursor = "grabbing";
+  else if (state.tool === "pan" || state.spaceDown) c.style.cursor = "grab";
+  else c.style.cursor = "crosshair";
+}
+
+function setTool(t) {
+  state.tool = t;
+  state.draw = null;
+  refreshToolUI();
+  el.statusBarText.textContent = t === "pan" ? "TOOL: PAN" : "TOOL: SELECT — drag a box around the parts, only lines inside part frames are converted";
 }
 
 function selectItem(idx) {
@@ -1066,49 +2136,53 @@ function selectItem(idx) {
   state.fitMode = true;
   state.panX = 0;
   state.panY = 0;
+  state.draw = null;
   renderSidebar();
+  rebuildPopups();
   renderViewport();
 }
 
+const bitmapCache = new WeakMap();
+function getBitmap(imageData) {
+  let c = bitmapCache.get(imageData);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = imageData.width;
+    c.height = imageData.height;
+    c.getContext("2d").putImageData(imageData, 0, 0);
+    bitmapCache.set(imageData, c);
+  }
+  return c;
+}
+
 function renderViewport() {
-  if (state.selectedIndex < 0 || state.selectedIndex >= state.items.length) {
+  refreshToolUI();
+  const item = currentItem();
+  if (!item) {
     el.emptyState.classList.remove("hidden");
     el.singleView.classList.add("hidden");
     el.compareView.classList.add("hidden");
     el.fileMetaText.textContent = "";
     return;
   }
-
   el.emptyState.classList.add("hidden");
-  const item = state.items[state.selectedIndex];
-  const procOrOrig = item.procData || item.origData;
-
+  const procOrOrig = working(item);
   if (state.compareMode) {
     el.singleView.classList.add("hidden");
     el.compareView.classList.remove("hidden");
-
-    const halfW = el.viewportContainer.clientWidth / 2;
+    const halfW = Math.floor(el.viewportContainer.clientWidth / 2);
     const fullH = el.viewportContainer.clientHeight;
-
-    if (state.fitMode) {
-      state.zoom = Math.min((halfW - 32) / item.width, (fullH - 32) / item.height, 1.5);
-    }
+    if (state.fitMode) state.zoom = Math.min((halfW - 32) / item.width, (fullH - 32) / item.height, 1.5);
     drawCanvasCentered(el.origCanvas, item.origData, halfW, fullH);
     drawCanvasCentered(el.procCanvas, procOrOrig, halfW, fullH);
   } else {
     el.compareView.classList.add("hidden");
     el.singleView.classList.remove("hidden");
-
     const fullW = el.viewportContainer.clientWidth;
     const fullH = el.viewportContainer.clientHeight;
-    const activeData = state.showOriginalSingle ? item.origData : procOrOrig;
-
-    if (state.fitMode) {
-      state.zoom = Math.min((fullW - 40) / item.width, (fullH - 40) / item.height, 1.5);
-    }
-    drawCanvasCentered(el.singleCanvas, activeData, fullW, fullH);
+    if (state.fitMode) state.zoom = Math.min((fullW - 40) / item.width, (fullH - 40) / item.height, 1.5);
+    drawCanvasCentered(el.singleCanvas, state.showOriginalSingle ? item.origData : procOrOrig, fullW, fullH);
   }
-
   el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
   const geomSuffix = item.geomInfo ? ` | ${item.geomInfo}` : "";
   el.fileMetaText.textContent = `${item.relPath} [${item.width}x${item.height}]${geomSuffix}`;
@@ -1117,60 +2191,634 @@ function renderViewport() {
 function drawCanvasCentered(canvas, imageData, boxW, boxH) {
   const dw = Math.max(1, Math.round(imageData.width * state.zoom));
   const dh = Math.max(1, Math.round(imageData.height * state.zoom));
-
   canvas.width = boxW;
   canvas.height = boxH;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, boxW, boxH);
   ctx.imageSmoothingEnabled = state.zoom < 1.0;
-
-  const offC = document.createElement("canvas");
-  offC.width = imageData.width;
-  offC.height = imageData.height;
-  offC.getContext("2d").putImageData(imageData, 0, 0);
-
   const cx = Math.round((boxW - dw) / 2 + state.panX);
   const cy = Math.round((boxH - dh) / 2 + state.panY);
-  ctx.drawImage(offC, cx, cy, dw, dh);
+  ctx.drawImage(getBitmap(imageData), cx, cy, dw, dh);
+  canvas._tx = { cx, cy, zoom: state.zoom, iw: imageData.width, ih: imageData.height };
 }
 
-function convertSingleItem(idx) {
-  const item = state.items[idx];
-  const res = processImageData(item.origData);
-  item.procData = res.imageData;
-  item.status = res.modified ? "CONVERTED" : "UNCHANGED";
-  item.thumbUrl = imageDataToDataURL(res.imageData, 260, 125);
-  if (res.modified) {
-    item.geomInfo = `Pitch: ${res.pitch.toFixed(1)}px • Line: ${res.thickness.toFixed(2)}px`;
+function visibleCanvases() {
+  if (!currentItem()) return [];
+  return state.compareMode ? [el.origCanvas, el.procCanvas] : [el.singleCanvas];
+}
+
+function primaryCanvas() {
+  return state.compareMode ? el.procCanvas : el.singleCanvas;
+}
+
+function canvasAt(clientX, clientY) {
+  for (const cv of visibleCanvases()) {
+    const r = cv.getBoundingClientRect();
+    if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) return cv;
+  }
+  return null;
+}
+
+function toImage(canvas, clientX, clientY, clamp) {
+  const tx = canvas._tx;
+  if (!tx) return null;
+  const r = canvas.getBoundingClientRect();
+  let x = (clientX - r.left - tx.cx) / tx.zoom;
+  let y = (clientY - r.top - tx.cy) / tx.zoom;
+  if (clamp) {
+    x = Math.max(0, Math.min(tx.iw, x));
+    y = Math.max(0, Math.min(tx.ih, y));
+  }
+  return { x, y };
+}
+
+function canvasMapper(cv) {
+  const tx = cv._tx;
+  const cr = el.viewportContainer.getBoundingClientRect();
+  const r = cv.getBoundingClientRect();
+  const offX = r.left - cr.left, offY = r.top - cr.top;
+  return { tx, offX, offY, w: r.width, h: r.height, map: (x, y) => [offX + tx.cx + x * tx.zoom, offY + tx.cy + y * tx.zoom] };
+}
+
+function rainbowGradient(ctx, x0, y0, x1, y1, t, hueShift) {
+  const g = ctx.createLinearGradient(x0, y0, Math.max(x1, x0 + 1), Math.max(y1, y0 + 1));
+  for (let s = 0; s <= 6; s++) g.addColorStop(s / 6, `hsl(${(t * 0.15 + s * 60 + hueShift) % 360},100%,55%)`);
+  return g;
+}
+
+function strokeRainbowRect(ctx, x0, y0, x1, y1, t, hueShift, fill) {
+  const x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+  ctx.save();
+  ctx.shadowBlur = 14;
+  ctx.shadowColor = `hsl(${(t * 0.15 + hueShift) % 360},100%,60%)`;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = rainbowGradient(ctx, x, y, x + w, y + h, t, hueShift);
+  ctx.strokeRect(x, y, w, h);
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1.3;
+  ctx.setLineDash([7, 6]);
+  ctx.lineDashOffset = -((t * 0.04) % 13);
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+}
+
+function regionFillCanvas(rg) {
+  if (rg._fill) return rg._fill;
+  const c = document.createElement("canvas");
+  c.width = rg.cw;
+  c.height = rg.ch;
+  const id = new ImageData(rg.cw, rg.ch);
+  for (let i = 0; i < rg.mask.length; i++) if (rg.mask[i]) id.data[i * 4 + 3] = 255;
+  c.getContext("2d").putImageData(id, 0, 0);
+  rg._fill = c;
+  return c;
+}
+
+function regionEdgeCanvas(rg, t) {
+  if (rg._edges[t]) return rg._edges[t];
+  const w = rg.cw, h = rg.ch, m = rg.mask;
+  const id = new ImageData(w, h);
+  const d = id.data;
+  const r = t - 1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!m[i]) continue;
+      const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1 || !m[i - 1] || !m[i + 1] || !m[i - w] || !m[i + w];
+      if (!edge) continue;
+      for (let yy = Math.max(0, y - r); yy <= Math.min(h - 1, y + r); yy++) {
+        for (let xx = Math.max(0, x - r); xx <= Math.min(w - 1, x + r); xx++) d[(yy * w + xx) * 4 + 3] = 255;
+      }
+    }
+  }
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  c.getContext("2d").putImageData(id, 0, 0);
+  rg._edges[t] = c;
+  return c;
+}
+
+const tmpCanvas = document.createElement("canvas");
+function drawRegionMask(ctx, rg, m, t) {
+  const z = m.tx.zoom;
+  const sx = m.offX + m.tx.cx + rg.cx0 * z, sy = m.offY + m.tx.cy + rg.cy0 * z;
+  const sw = rg.cw * z, sh = rg.ch * z;
+  const vx0 = Math.max(sx, m.offX), vy0 = Math.max(sy, m.offY);
+  const vx1 = Math.min(sx + sw, m.offX + m.w), vy1 = Math.min(sy + sh, m.offY + m.h);
+  if (vx1 - vx0 < 1 || vy1 - vy0 < 1) return;
+  const vw = Math.ceil(vx1 - vx0), vh = Math.ceil(vy1 - vy0);
+  const srcX = (vx0 - sx) / z, srcY = (vy0 - sy) / z, srcW = vw / z, srcH = vh / z;
+  if (tmpCanvas.width < vw || tmpCanvas.height < vh) {
+    tmpCanvas.width = Math.max(tmpCanvas.width, vw);
+    tmpCanvas.height = Math.max(tmpCanvas.height, vh);
+  }
+  const tc = tmpCanvas.getContext("2d");
+  const meta = TYPE_META[rg.type] || TYPE_META.none;
+
+  tc.globalCompositeOperation = "source-over";
+  tc.clearRect(0, 0, vw, vh);
+  tc.imageSmoothingEnabled = z < 1;
+  tc.drawImage(regionFillCanvas(rg), srcX, srcY, srcW, srcH, 0, 0, vw, vh);
+  tc.globalCompositeOperation = "source-in";
+  tc.fillStyle = rg.status === "processing" ? `hsla(${(t * 0.3) % 360},100%,60%,${0.2 + 0.1 * Math.sin(t / 120)})` : meta.tint;
+  tc.fillRect(0, 0, vw, vh);
+  ctx.drawImage(tmpCanvas, 0, 0, vw, vh, vx0, vy0, vw, vh);
+
+  const thick = Math.min(12, Math.max(1, Math.round(1.8 / z)));
+  tc.globalCompositeOperation = "source-over";
+  tc.clearRect(0, 0, vw, vh);
+  tc.drawImage(regionEdgeCanvas(rg, thick), srcX, srcY, srcW, srcH, 0, 0, vw, vh);
+  tc.globalCompositeOperation = "source-in";
+  tc.fillStyle = rainbowGradient(tc, 0, 0, vw, vh, t, rg.hue);
+  tc.fillRect(0, 0, vw, vh);
+  tc.globalCompositeOperation = "source-over";
+  ctx.save();
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = `hsl(${(t * 0.15 + rg.hue) % 360},100%,60%)`;
+  ctx.drawImage(tmpCanvas, 0, 0, vw, vh, vx0, vy0, vw, vh);
+  ctx.restore();
+}
+
+function drawOverlay(t) {
+  const c = el.overlayCanvas;
+  const W = el.viewportContainer.clientWidth, H = el.viewportContainer.clientHeight;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  const item = currentItem();
+  if (!item) return;
+
+  for (const cv of visibleCanvases()) {
+    if (!cv._tx) continue;
+    const m = canvasMapper(cv);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(m.offX, m.offY, m.w, m.h);
+    ctx.clip();
+
+    item.regions.forEach((rg, i) => {
+      const [rx0, ry0] = m.map(rg.rect.x0, rg.rect.y0);
+      const [rx1, ry1] = m.map(rg.rect.x1, rg.rect.y1);
+      if (rg.type === "detecting") {
+        strokeRainbowRect(ctx, rx0, ry0, rx1, ry1, t, rg.hue, "rgba(139,92,246,0.06)");
+      } else {
+        const busy = rg.status === "processing";
+        const fx = Math.min(rx0, rx1), fy = Math.min(ry0, ry1), fw = Math.abs(rx1 - rx0), fh = Math.abs(ry1 - ry0);
+        ctx.save();
+        const grd = ctx.createLinearGradient(fx, fy, fx + fw, fy + fh);
+        for (let k = 0; k <= 6; k++) grd.addColorStop(k / 6, `hsla(${(t * (busy ? 0.3 : 0.06) + rg.hue + k * 60) % 360},100%,60%,${busy ? 0.22 : (rg.type === "none" ? 0.08 : 0.14)})`);
+        ctx.fillStyle = grd;
+        ctx.fillRect(fx, fy, fw, fh);
+        ctx.restore();
+        strokeRainbowRect(ctx, rx0, ry0, rx1, ry1, t, rg.hue, null);
+      }
+      const box = rg.rect;
+      const [bx, by] = m.map(Math.min(box.x0, box.x1), Math.min(box.y0, box.y1));
+      const tag = `${i + 1}`;
+      ctx.font = "bold 11px ui-monospace, monospace";
+      const tw = ctx.measureText(tag).width + 10;
+      ctx.fillStyle = `hsl(${(t * 0.15 + rg.hue) % 360},90%,50%)`;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx - 2, by - 18, tw, 16, 8); else ctx.rect(bx - 2, by - 18, tw, 16);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillText(tag, bx + 3, by - 6);
+    });
+
+    const d = state.draw;
+    if (d) {
+      const [x0, y0] = m.map(d.start.x, d.start.y);
+      const [x1, y1] = m.map(d.cur.x, d.cur.y);
+      strokeRainbowRect(ctx, x0, y0, x1, y1, t, 0, "rgba(236,72,153,0.07)");
+      ctx.font = "bold 10px ui-monospace, monospace";
+      ctx.fillStyle = "#db2777";
+      ctx.fillText(`${Math.round(Math.abs(d.cur.x - d.start.x))}×${Math.round(Math.abs(d.cur.y - d.start.y))}`, Math.max(x0, x1) + 6, Math.max(y0, y1) + 12);
+    }
+    ctx.restore();
+  }
+  positionPopups();
+}
+
+function overlayLoop(t) {
+  drawOverlay(t);
+  requestAnimationFrame(overlayLoop);
+}
+
+function popupHtml(rg, idx) {
+  const meta = TYPE_META[rg.type] || TYPE_META.none;
+  const hueCol = `hsl(${rg.hue % 360},85%,50%)`;
+  let body = "";
+  const mixed = rg.parts && rg.nDenim && rg.nCool;
+  if (rg.type === "denim" || rg.type === "coolcloth") {
+    const btnTxt = mixed ? `Swap Denim ⇄ Cool Cloth` : `Convert to ${meta.target}`;
+    body = `<button class="rp-btn" data-action="convert" data-id="${rg.id}" style="background:${meta.btn}" ${state.isProcessing ? "disabled" : ""}>
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+      ${btnTxt}</button>`;
+  } else if (rg.type === "none") {
+    const dis = state.isProcessing ? "disabled" : "";
+    body = `<div class="rp-note" style="margin-bottom:6px"><span>Could not identify the fabric — choose the target</span></div>
+      <button class="rp-btn" data-action="convert" data-mode="toDenim" data-id="${rg.id}" style="background:${TYPE_META.coolcloth.btn};margin-bottom:6px" ${dis}>⇄ Convert to Denim</button>
+      <button class="rp-btn" data-action="convert" data-mode="toCaro" data-id="${rg.id}" style="background:${TYPE_META.denim.btn}" ${dis}>⇄ Convert to Cool Cloth</button>`;
+  } else {
+    body = `<div class="rp-prog"><div class="rainbow-bar" style="width:100%"></div></div><div class="rp-note"><span>Detecting fabric…</span></div>`;
+  }
+  if (rg.status === "processing" || rg.status === "queued") {
+    const pct = Math.round((rg.progress || 0) * 100);
+    body += `<div class="rp-prog"><div class="rainbow-bar" style="width:${pct}%"></div></div><div class="rp-note"><span>${rg.status === "queued" ? "Waiting…" : "Processing…"}</span><span>${pct}%</span></div>`;
+  } else if (rg.status === "done") {
+    body += `<div class="rp-note"><span style="color:#16a34a">✓ Converted</span><span>100%</span></div>`;
+  } else if (rg.status === "nochange") {
+    body += `<div class="rp-note"><span style="color:#d97706">No lines changed</span></div>`;
+  }
+  return `<div class="rp-head">
+      <span class="rp-num" style="background:${hueCol}">#${idx + 1}</span>
+      <span class="rp-type" style="color:${mixed ? "#7c3aed" : meta.color}">${mixed ? `Denim + Cool Cloth` : `${meta.label}${meta.sub ? ` <small>• ${meta.sub}</small>` : ""}`}</span>
+      <button class="rp-x" data-action="remove" data-id="${rg.id}" title="Remove region">×</button>
+    </div>${body}`;
+}
+
+function rebuildPopups() {
+  el.popLayer.innerHTML = "";
+  const item = currentItem();
+  if (!item) { refreshToolUI(); return; }
+  item.regions.forEach((rg) => {
+    const div = document.createElement("div");
+    div.className = "region-pop";
+    div.style.display = "none";
+    rg._el = div;
+    el.popLayer.appendChild(div);
+  });
+  updatePopups();
+}
+
+function updatePopups() {
+  const item = currentItem();
+  if (item) {
+    item.regions.forEach((rg, i) => {
+      if (rg._el && rg._el.parentNode === el.popLayer) rg._el.innerHTML = popupHtml(rg, i);
+    });
+  }
+  refreshToolUI();
+}
+
+function positionPopups() {
+  const item = currentItem();
+  if (!item) return;
+  const cv = primaryCanvas();
+  if (!cv._tx) return;
+  const m = canvasMapper(cv);
+  const W = el.viewportContainer.clientWidth, H = el.viewportContainer.clientHeight;
+  const placed = [];
+  for (const rg of item.regions) {
+    const div = rg._el;
+    if (!div) continue;
+    const box = rg.rect;
+    const [sx0, sy0] = m.map(box.x0, box.y0);
+    const [sx1, sy1] = m.map(box.x1, box.y1);
+    if (sx1 < 0 || sy1 < 0 || sx0 > W || sy0 > H) { div.style.display = "none"; continue; }
+    div.style.display = "block";
+    const pw = div.offsetWidth || 196, ph = div.offsetHeight || 70;
+    let left = sx1 + 10;
+    if (left + pw > W - 6) left = sx0 - pw - 10;
+    if (left < 6) left = Math.min(W - pw - 6, Math.max(6, sx1 - pw));
+    let top = Math.max(6, Math.min(H - ph - 6, sy0));
+    for (const p of placed) {
+      if (Math.abs(p.left - left) < pw && top < p.top + p.h + 6 && top + ph > p.top - 6) top = p.top + p.h + 6;
+    }
+    top = Math.min(H - ph - 6, top);
+    placed.push({ left, top, h: ph });
+    div.style.left = `${left}px`;
+    div.style.top = `${top}px`;
   }
 }
 
-el.btnConvertCurrent.onclick = () => {
-  if (state.isProcessing || state.selectedIndex < 0) return;
-  const t0 = performance.now();
-  const item = state.items[state.selectedIndex];
-  el.statusBarText.textContent = `CONVERTING: ${item.relPath}`;
-
+function addRegion(rect) {
+  const item = currentItem();
+  if (!item) return;
+  const rg = { id: ++state.regionSeq, rect, hue: (state.regionSeq * 67) % 360, type: "detecting", status: "idle", progress: 0, mask: null, _edges: {} };
+  item.regions.push(rg);
+  rebuildPopups();
+  renderSidebar();
+  el.statusBarText.textContent = `REGION #${item.regions.length} ADDED — detecting fabric…`;
   setTimeout(() => {
-    convertSingleItem(state.selectedIndex);
-    const dt = (performance.now() - t0) / 1000;
-    el.kpiElapsed.textContent = `${dt.toFixed(2)} s`;
-    el.kpiSpeed.textContent = `${(1 / Math.max(0.01, dt)).toFixed(1)} files/s`;
-    state.showOriginalSingle = false;
-    el.btnToggleSingle.textContent = "View: Processed";
-    updateKPIs();
-    renderSidebar();
-    renderViewport();
-    el.statusBarText.textContent = `DONE: ${item.relPath} (${dt.toFixed(2)}s)`;
-  }, 15);
+    if (!item.regions.includes(rg)) return;
+    analyzeRegion(working(item), rg);
+    if (item === currentItem()) updatePopups();
+    const num = item.regions.indexOf(rg) + 1;
+    const meta = TYPE_META[rg.type];
+    el.statusBarText.textContent = rg.type === "none"
+      ? `REGION #${num}: NO DENIM / COOL CLOTH PART FOUND IN BOX`
+      : `REGION #${num}: ${meta.label.toUpperCase()} → can convert to ${meta.target.toUpperCase()}`;
+  }, 30);
+}
+
+function reclassifyAll(item) {
+  if (!item.regions.length) return;
+  item.regions.forEach((rg) => { rg.type = "detecting"; rg.status = "idle"; });
+  if (item === currentItem()) updatePopups();
+  setTimeout(() => {
+    const base = working(item);
+    for (const rg of item.regions) analyzeRegion(base, rg);
+    if (item === currentItem()) updatePopups();
+  }, 30);
+}
+
+function removeRegion(id) {
+  const item = currentItem();
+  if (!item || state.isProcessing) return;
+  const i = item.regions.findIndex((r) => r.id === id);
+  if (i < 0) return;
+  item.regions.splice(i, 1);
+  rebuildPopups();
+  renderSidebar();
+  el.statusBarText.textContent = `REGION #${i + 1} REMOVED`;
+}
+
+function showProgress(title, pct, sub) {
+  el.progressOverlay.style.display = "flex";
+  el.poTitle.textContent = title;
+  const v = Math.max(0, Math.min(100, Math.round(pct * 100)));
+  el.poPct.textContent = `${v}%`;
+  el.poBar.style.width = `${v}%`;
+  el.poSub.textContent = sub || "";
+  el.progressBar.style.width = `${v}%`;
+}
+
+function hideProgress() {
+  el.progressOverlay.style.display = "none";
+  updateKPIs();
+}
+
+function pushHistory(item) {
+  item.history.push({ procData: item.procData, status: item.status, resultLabel: item.resultLabel, geomInfo: item.geomInfo, thumbUrl: item.thumbUrl, convMap: item.convMap ? new Uint8Array(item.convMap) : null });
+  if (item.history.length > HISTORY_LIMIT) item.history.shift();
+}
+
+function setBusy(on) {
+  state.isProcessing = on;
+  updatePopups();
+}
+
+function loosePartsFor(base, rg) {
+  const r = rg.rect;
+  const cx0 = Math.max(0, r.x0 - AREA_PAD), cy0 = Math.max(0, r.y0 - AREA_PAD);
+  const cx1 = Math.min(base.width, r.x1 + AREA_PAD), cy1 = Math.min(base.height, r.y1 + AREA_PAD);
+  const cw = Math.max(1, cx1 - cx0), ch = Math.max(1, cy1 - cy0);
+  const crop = cropImageData(base, cx0, cy0, cw, ch);
+  const rectClip = new Uint8Array(cw * ch);
+  for (let y = r.y0 - cy0; y < r.y1 - cy0; y++) {
+    if (y < 0 || y >= ch) continue;
+    rectClip.fill(1, y * cw + Math.max(0, r.x0 - cx0), y * cw + Math.min(cw, r.x1 - cx0));
+  }
+  rg.cx0 = cx0; rg.cy0 = cy0; rg.cw = cw; rg.ch = ch;
+  const P = analyzePattern(crop);
+  if (!P) return [];
+  return buildParts(P, rectClip, { loose: true });
+}
+
+async function convertRegions(regions, forceMode = null) {
+  const item = currentItem();
+  if (!item || state.isProcessing) return;
+  const list = forceMode ? regions.slice() : regions.filter((r) => (r.type === "denim" || r.type === "coolcloth") && r.mask);
+  if (!list.length) return;
+  const t0 = performance.now();
+  setBusy(true);
+  pushHistory(item);
+  const base = working(item);
+  const work = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+  const denimColor = getDenimColor(item);
+  const snap = item.convMap ? new Uint8Array(item.convMap) : null;
+  let changed = 0;
+  list.forEach((r) => { r.status = "queued"; r.progress = 0; });
+  updatePopups();
+
+  for (let k = 0; k < list.length; k++) {
+    const rg = list[k];
+    const meta = forceMode ? { label: TYPE_META[rg.type] ? TYPE_META[rg.type].label : "Unknown", target: forceMode === "toDenim" ? "Denim" : "Cool Cloth" } : TYPE_META[rg.type];
+    const num = item.regions.indexOf(rg) + 1;
+    rg.status = "processing";
+    rg.progress = 0;
+    if (rg._el) rg._el.innerHTML = popupHtml(rg, num - 1);
+    const label = `Region #${num}: ${meta.label} → ${meta.target}`;
+    showProgress("Converting regions", k / list.length, label);
+    await tick();
+    let parts = rg.parts && rg.parts.length ? rg.parts : (rg.mask ? [{ mask: rg.mask, type: rg.type }] : []);
+    if (forceMode && !parts.length) parts = loosePartsFor(work, rg);
+    let lastPaint = 0;
+    let anyPart = false;
+    parts = parts.slice().sort((a, b) => (b.count || 0) - (a.count || 0));
+    const covered = new Uint8Array(rg.cw * rg.ch);
+    for (let pi = 0; pi < parts.length; pi++) {
+      const part = parts[pi];
+      let tot = 0, cov = 0;
+      for (let i = 0; i < covered.length; i++) if (part.mask[i]) { tot++; if (covered[i]) cov++; }
+      if (tot && cov >= 0.6 * tot) { if (anyPart) part.type = part.type === "denim" ? "coolcloth" : "denim"; continue; }
+      for (let i = 0; i < covered.length; i++) if (part.mask[i]) covered[i] = 1;
+      const pmeta = forceMode ? { mode: forceMode } : TYPE_META[part.type];
+      if (forceMode && rg.parts && rg.parts.length && TYPE_META[part.type] && TYPE_META[part.type].mode !== forceMode) continue;
+      const zone = restoreZone(item, rg, part.mask);
+      const restored = snap ? restoreMarked(item, work, 3 - modeCode(pmeta.mode), rg.cx0, rg.cy0, rg.cw, rg.ch, zone, snap) : 0;
+      if (restored > 0) {
+        for (let i = 0; i < covered.length; i++) if (zone[i]) covered[i] = 1;
+        rg.progress = (pi + 1) / parts.length;
+        part.type = part.type === "denim" ? "coolcloth" : "denim";
+        anyPart = true;
+        continue;
+      }
+      const crop = cropImageData(work, rg.cx0, rg.cy0, rg.cw, rg.ch);
+      const res = await runConvert(crop, {
+        mode: pmeta.mode, relaxed: true, originX: rg.cx0, originY: rg.cy0, clip: part.mask, target: part.mask,
+        fallbackGeom: item.geom, denimColor, denimWidth: item.denimWidth || 0
+      }, async (p) => {
+        const pr = (pi + p) / parts.length;
+        rg.progress = pr;
+        showProgress("Converting regions", (k + pr) / list.length, label);
+        const now = performance.now();
+        if (now - lastPaint > 30 || p >= 1) {
+          lastPaint = now;
+          if (rg._el) rg._el.innerHTML = popupHtml(rg, num - 1);
+          await tick();
+        }
+      });
+      if (res.modified) {
+        markChanges(item, crop, res.imageData, rg.cx0, rg.cy0, rg.cw, rg.ch, modeCode(pmeta.mode));
+        for (let y = 0; y < rg.ch; y++) {
+          const s = y * rg.cw * 4;
+          work.data.set(res.imageData.data.subarray(s, s + rg.cw * 4), ((rg.cy0 + y) * work.width + rg.cx0) * 4);
+        }
+        if (pmeta.mode === "toCaro" && res.thickness) item.denimWidth = res.thickness / 0.88;
+        if (res.pitch) item.geom = { pitch: res.pitch, thickness: res.thickness, phase: res.phase ?? (item.geom ? item.geom.phase : 0) };
+        part.type = part.type === "denim" ? "coolcloth" : "denim";
+        anyPart = true;
+      }
+    }
+    if (anyPart) {
+      if (forceMode) {
+        analyzeRegion(work, rg);
+        if (rg.type === "none") rg.type = forceMode === "toDenim" ? "denim" : "coolcloth";
+      } else if (rg.parts && rg.parts.length) summarizeParts(rg); else rg.type = rg.type === "denim" ? "coolcloth" : "denim";
+      rg.status = "done";
+      changed++;
+    } else {
+      rg.status = "nochange";
+    }
+    rg.progress = 1;
+    if (rg._el) rg._el.innerHTML = popupHtml(rg, num - 1);
+  }
+
+  if (changed) {
+    item.procData = work;
+    item.status = "CONVERTED";
+    item.resultLabel = "REGION";
+    item.geomInfo = `Regions converted: ${changed}/${list.length}`;
+    item.thumbUrl = imageDataToDataURL(work, 260, 125);
+  } else {
+    item.history.pop();
+  }
+  showProgress("Converting regions", 1, `Done — ${changed}/${list.length} region(s) converted`);
+  await new Promise((r) => setTimeout(r, 350));
+  hideProgress();
+  setBusy(false);
+  const dt = (performance.now() - t0) / 1000;
+  el.kpiElapsed.textContent = `${dt.toFixed(2)} s`;
+  state.showOriginalSingle = false;
+  renderSidebar();
+  renderViewport();
+  el.statusBarText.textContent = `DONE: ${changed}/${list.length} REGION(S) CONVERTED (${dt.toFixed(2)}s)`;
+}
+
+async function convertWholeItem(idx, mode, fromOriginal, report) {
+  const item = state.items[idx];
+  let base = fromOriginal ? item.origData : working(item);
+  let restored = 0;
+  if (fromOriginal) item.convMap = null;
+  else if (item.convMap) {
+    base = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+    restored = restoreMarked(item, base, 3 - modeCode(mode), 0, 0, item.width, item.height, null);
+  }
+  const copts = { mode, frameOnly: true, fallbackGeom: item.geom, denimColor: getDenimColor(item), denimWidth: item.denimWidth || 0 };
+  const res = await runConvert(base, copts, report ? async (p) => report(p * 0.8) : null);
+  if (res.modified) {
+    const res2 = await runConvert(res.imageData, { ...copts, fallbackGeom: res.pitch ? { pitch: res.pitch, thickness: res.thickness, phase: res.phase ?? 0 } : item.geom }, report ? async (p) => report(0.8 + p * 0.2) : null);
+    if (res2.modified) res.imageData = res2.imageData;
+  } else if (report) await report(1);
+  if (res.modified) markChanges(item, base, res.imageData, 0, 0, item.width, item.height, modeCode(mode));
+  if (restored && !res.modified) { res.modified = true; res.imageData = base; }
+  if (mode === "toCaro" && res.modified && res.thickness) item.denimWidth = res.thickness / 0.88;
+  if (res.modified) {
+    item.procData = res.imageData;
+    item.status = "CONVERTED";
+    item.resultLabel = mode === "toDenim" ? "DENIM" : "COOL CLOTH";
+    if (res.pitch) {
+      item.geom = { pitch: res.pitch, thickness: res.thickness, phase: res.phase ?? 0 };
+      item.geomInfo = `Pitch: ${res.pitch.toFixed(1)}px • Line: ${res.thickness.toFixed(2)}px`;
+    }
+  } else if (!item.procData || fromOriginal) {
+    item.procData = res.imageData;
+    item.status = "UNCHANGED";
+    item.resultLabel = "";
+    item.geomInfo = "";
+  }
+  item.thumbUrl = imageDataToDataURL(item.procData, 260, 125);
+  return res.modified;
+}
+
+el.btnConvertCurrent.onclick = async () => {
+  const item = currentItem();
+  if (!item || state.isProcessing) return;
+  const t0 = performance.now();
+  setBusy(true);
+  pushHistory(item);
+  const label = `${item.relPath} • ${batchLabel(state.batchMode)}`;
+  showProgress("Converting image", 0, label);
+  await tick();
+  const modified = await convertWholeItem(state.selectedIndex, state.batchMode, false, async (p) => {
+    showProgress("Converting image", p, label);
+    await tick();
+  });
+  if (!modified) item.history.pop();
+  await new Promise((r) => setTimeout(r, 250));
+  hideProgress();
+  setBusy(false);
+  reclassifyAll(item);
+  const dt = (performance.now() - t0) / 1000;
+  el.kpiElapsed.textContent = `${dt.toFixed(2)} s`;
+  el.kpiSpeed.textContent = `${(1 / Math.max(0.01, dt)).toFixed(1)} files/s`;
+  state.showOriginalSingle = false;
+  renderSidebar();
+  renderViewport();
+  el.statusBarText.textContent = modified ? `DONE: ${batchLabel(state.batchMode)} (${dt.toFixed(2)}s)` : `NO CHANGE: ${batchLabel(state.batchMode)}`;
+};
+
+el.btnSwapAll.onclick = () => {
+  const item = currentItem();
+  if (item) convertRegions(item.regions);
+};
+
+el.btnClearRegions.onclick = () => {
+  const item = currentItem();
+  if (!item || state.isProcessing) return;
+  item.regions = [];
+  rebuildPopups();
+  renderSidebar();
+  el.statusBarText.textContent = "ALL REGIONS CLEARED";
+};
+
+el.popLayer.addEventListener("mousedown", (e) => e.stopPropagation());
+el.popLayer.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const item = currentItem();
+  if (!item) return;
+  const rg = item.regions.find((r) => r.id === id);
+  if (!rg) return;
+  if (btn.dataset.action === "remove") removeRegion(id);
+  else if (btn.dataset.action === "convert") convertRegions([rg], btn.dataset.mode || null);
+});
+
+function undoCurrent() {
+  const item = currentItem();
+  if (!item || state.isProcessing) return;
+  const h = item.history.pop();
+  if (!h) return;
+  Object.assign(item, h);
+  reclassifyAll(item);
+  updateKPIs();
+  renderSidebar();
+  renderViewport();
+  el.statusBarText.textContent = "UNDO";
+}
+el.btnUndo.onclick = undoCurrent;
+
+el.btnReset.onclick = () => {
+  const item = currentItem();
+  if (!item || state.isProcessing || !item.procData) return;
+  pushHistory(item);
+  item.procData = null;
+  item.convMap = null;
+  item.status = "PENDING";
+  item.resultLabel = "";
+  item.geomInfo = "";
+  item.thumbUrl = imageDataToDataURL(item.origData, 260, 125);
+  reclassifyAll(item);
+  updateKPIs();
+  renderSidebar();
+  renderViewport();
+  el.statusBarText.textContent = `RESET TO ORIGINAL: ${item.relPath}`;
 };
 
 el.btnExportCurrent.onclick = async () => {
-  if (state.selectedIndex < 0) return;
-  const item = state.items[state.selectedIndex];
+  const item = currentItem();
+  if (!item || state.isProcessing) return;
   if (!item.procData) {
-    convertSingleItem(state.selectedIndex);
-    updateKPIs();
+    setBusy(true);
+    await convertWholeItem(state.selectedIndex, state.batchMode, true, async (p) => { showProgress("Converting image", p, item.relPath); await tick(); });
+    hideProgress();
+    setBusy(false);
     renderSidebar();
     renderViewport();
   }
@@ -1185,48 +2833,42 @@ el.btnExportCurrent.onclick = async () => {
   el.statusBarText.textContent = `EXPORTED: ${stem}.png`;
 };
 
+el.btnBatchCaro.onclick = () => { state.batchMode = "toCaro"; refreshToolUI(); el.statusBarText.textContent = `BATCH TARGET: ${batchLabel("toCaro")}`; };
+el.btnBatchDenim.onclick = () => { state.batchMode = "toDenim"; refreshToolUI(); el.statusBarText.textContent = `BATCH TARGET: ${batchLabel("toDenim")}`; };
+
 el.btnConvertAll.onclick = async () => {
   if (state.isProcessing || !state.items.length) return;
-  state.isProcessing = true;
   state.cancelRequested = false;
   state.startTime = performance.now();
-
-  el.btnConvertAll.disabled = true;
-  el.btnDownloadAll.disabled = true;
-  el.btnConvertCurrent.disabled = true;
-  el.btnStop.disabled = false;
-
-  for (let i = 0; i < state.items.length; i++) {
+  setBusy(true);
+  const N = state.items.length;
+  let done = 0;
+  for (let i = 0; i < N; i++) {
     if (state.cancelRequested) break;
     const item = state.items[i];
-    el.statusBarText.textContent = `CONVERTING [${i + 1}/${state.items.length}] ${item.relPath}`;
-
-    await new Promise((r) => setTimeout(r, 10));
-    convertSingleItem(i);
-
+    const sub = `[${i + 1}/${N}] ${item.relPath}`;
+    showProgress(`Convert All • ${batchLabel(state.batchMode)}`, i / N, sub);
+    await tick();
+    item.history = [];
+    await convertWholeItem(i, state.batchMode, true, async (p) => {
+      showProgress(`Convert All • ${batchLabel(state.batchMode)}`, (i + p) / N, sub);
+      await tick();
+    });
+    done++;
     const elapsed = (performance.now() - state.startTime) / 1000;
     el.kpiElapsed.textContent = `${elapsed.toFixed(2)} s`;
-    el.kpiSpeed.textContent = `${((i + 1) / Math.max(0.01, elapsed)).toFixed(1)} files/s`;
-    updateKPIs();
-
+    el.kpiSpeed.textContent = `${(done / Math.max(0.01, elapsed)).toFixed(1)} files/s`;
     if (i === state.selectedIndex) renderViewport();
   }
-
-  state.isProcessing = false;
-  el.btnConvertAll.disabled = false;
-  el.btnDownloadAll.disabled = false;
-  el.btnConvertCurrent.disabled = false;
-  el.btnStop.disabled = true;
-
+  hideProgress();
+  setBusy(false);
+  const cur = currentItem();
+  if (cur) reclassifyAll(cur);
   state.showOriginalSingle = false;
-  el.btnToggleSingle.textContent = "View: Processed";
   renderSidebar();
   renderViewport();
-
   const totalTime = (performance.now() - state.startTime) / 1000;
-  el.statusBarText.textContent = state.cancelRequested
-    ? `STOPPED (${totalTime.toFixed(2)}s)`
-    : `COMPLETED ${state.items.length} FILE(S) IN ${totalTime.toFixed(2)}s`;
+  el.statusBarText.textContent = state.cancelRequested ? `STOPPED (${totalTime.toFixed(2)}s)` : `COMPLETED ${done} FILE(S) IN ${totalTime.toFixed(2)}s`;
 };
 
 el.btnStop.onclick = () => {
@@ -1238,33 +2880,21 @@ el.btnStop.onclick = () => {
 
 el.btnDownloadAll.onclick = async () => {
   if (state.isProcessing || !state.items.length) return;
-  el.btnDownloadAll.disabled = true;
+  setBusy(true);
   const zip = new JSZip();
-
-  let zipRootName = `Cool_Cloth_Export_${new Date().toISOString().slice(0, 10)}`;
-  if (state.rootFolderNames.size === 1) {
-    const onlyFolder = Array.from(state.rootFolderNames)[0];
-    zipRootName = `${onlyFolder}_Cool_Cloth`;
-  }
-
+  let zipRootName = `Converted_Export_${new Date().toISOString().slice(0, 10)}`;
+  if (state.rootFolderNames.size === 1) zipRootName = `${Array.from(state.rootFolderNames)[0]}_Converted`;
   const rootFolder = zip.folder(zipRootName);
   const usedPaths = new Set();
-
-  for (let i = 0; i < state.items.length; i++) {
+  const N = state.items.length;
+  for (let i = 0; i < N; i++) {
     const item = state.items[i];
-    el.statusBarText.textContent = `PACKAGING [${i + 1}/${state.items.length}]`;
-    await new Promise((r) => setTimeout(r, 5));
-
-    if (!item.procData) {
-      convertSingleItem(i);
-    }
+    showProgress("Packaging ZIP", i / N, `[${i + 1}/${N}] ${item.relPath}`);
+    await tick();
+    if (!item.procData) await convertWholeItem(i, state.batchMode, true, null);
     const blob = await imageDataToBlob(item.procData);
-
     let outRel = item.relPath.replace(/\.[^/.]+$/, "") + ".png";
-    if (state.rootFolderNames.size === 1 && outRel.includes("/")) {
-      outRel = outRel.split("/").slice(1).join("/");
-    }
-
+    if (state.rootFolderNames.size === 1 && outRel.includes("/")) outRel = outRel.split("/").slice(1).join("/");
     let finalPath = outRel;
     let counter = 1;
     while (usedPaths.has(finalPath.toLowerCase())) {
@@ -1275,12 +2905,7 @@ el.btnDownloadAll.onclick = async () => {
     usedPaths.add(finalPath.toLowerCase());
     rootFolder.file(finalPath, blob);
   }
-
-  updateKPIs();
-  renderSidebar();
-  renderViewport();
-
-  el.statusBarText.textContent = "CREATING ZIP...";
+  showProgress("Creating ZIP", 1, zipRootName);
   const zipBlob = await zip.generateAsync({ type: "blob" });
   const url = URL.createObjectURL(zipBlob);
   const a = document.createElement("a");
@@ -1288,17 +2913,15 @@ el.btnDownloadAll.onclick = async () => {
   a.download = `${zipRootName}.zip`;
   a.click();
   URL.revokeObjectURL(url);
-
-  el.btnDownloadAll.disabled = false;
+  hideProgress();
+  setBusy(false);
+  renderSidebar();
+  renderViewport();
   el.statusBarText.textContent = `DOWNLOADED: ${zipRootName}.zip`;
 };
 
 el.btnCompare.onclick = () => {
   state.compareMode = !state.compareMode;
-  el.btnCompare.textContent = state.compareMode ? "Compare: ON" : "Compare: OFF";
-  el.btnCompare.classList.toggle("bg-orange-50", state.compareMode);
-  el.btnCompare.classList.toggle("border-orange-400", state.compareMode);
-  el.btnCompare.classList.toggle("text-orange-700", state.compareMode);
   state.fitMode = true;
   state.panX = 0;
   state.panY = 0;
@@ -1306,141 +2929,283 @@ el.btnCompare.onclick = () => {
 };
 
 el.btnToggleSingle.onclick = () => {
-  if (state.compareMode) {
-    state.compareMode = false;
-    el.btnCompare.textContent = "Compare: OFF";
-    el.btnCompare.classList.remove("bg-orange-50", "border-orange-400", "text-orange-700");
-  }
+  state.compareMode = false;
   state.showOriginalSingle = !state.showOriginalSingle;
-  el.btnToggleSingle.textContent = state.showOriginalSingle ? "View: Original" : "View: Processed";
   renderViewport();
 };
 
-el.btnFit.onclick = () => {
-  state.fitMode = true;
-  state.panX = 0;
-  state.panY = 0;
-  renderViewport();
-};
-
-el.btnActual.onclick = () => {
-  state.fitMode = false;
-  state.zoom = 1.0;
-  state.panX = 0;
-  state.panY = 0;
-  renderViewport();
-};
+el.btnFit.onclick = () => { state.fitMode = true; state.panX = 0; state.panY = 0; renderViewport(); };
+el.btnActual.onclick = () => { state.fitMode = false; state.zoom = 1.0; state.panX = 0; state.panY = 0; renderViewport(); };
+el.toolPan.onclick = () => setTool("pan");
+el.toolRect.onclick = () => setTool("rect");
 
 el.viewportContainer.addEventListener("wheel", (e) => {
-  if (state.selectedIndex < 0) return;
+  if (!currentItem()) return;
   e.preventDefault();
   state.fitMode = false;
   const factor = e.deltaY < 0 ? 1.15 : 0.87;
-  state.zoom = Math.max(0.08, Math.min(6.0, state.zoom * factor));
+  const z = state.zoom;
+  const z2 = Math.max(0.08, Math.min(8.0, z * factor));
+  if (z2 === z) return;
+  const cv = canvasAt(e.clientX, e.clientY) || primaryCanvas();
+  if (cv && cv._tx) {
+    const pt = toImage(cv, e.clientX, e.clientY, false);
+    if (pt) {
+      state.panX += (z2 - z) * (cv._tx.iw / 2 - pt.x);
+      state.panY += (z2 - z) * (cv._tx.ih / 2 - pt.y);
+    }
+  }
+  state.zoom = z2;
   renderViewport();
 }, { passive: false });
 
 el.viewportContainer.addEventListener("mousedown", (e) => {
-  if (state.selectedIndex < 0) return;
-  state.isDragging = true;
-  state.dragStartX = e.clientX - state.panX;
-  state.dragStartY = e.clientY - state.panY;
+  if (!currentItem()) return;
+  if (e.button === 2) return;
+  const panMode = e.button === 1 || state.tool === "pan" || state.spaceDown;
+  if (!panMode && e.button === 0 && !state.isProcessing) {
+    const cv = canvasAt(e.clientX, e.clientY);
+    if (!cv) return;
+    const pt = toImage(cv, e.clientX, e.clientY, true);
+    if (!pt) return;
+    e.preventDefault();
+    state.draw = { canvas: cv, start: pt, cur: pt };
+    return;
+  }
+  e.preventDefault();
+  state.isPanning = true;
+  state.panStartX = e.clientX - state.panX;
+  state.panStartY = e.clientY - state.panY;
+  updateCursor();
 });
 
 window.addEventListener("mousemove", (e) => {
-  if (!state.isDragging) return;
-  state.panX = e.clientX - state.dragStartX;
-  state.panY = e.clientY - state.dragStartY;
+  const d = state.draw;
+  if (d) {
+    const pt = toImage(d.canvas, e.clientX, e.clientY, true);
+    if (pt) d.cur = pt;
+    return;
+  }
+  if (!state.isPanning) return;
+  state.panX = e.clientX - state.panStartX;
+  state.panY = e.clientY - state.panStartY;
   renderViewport();
 });
 
 window.addEventListener("mouseup", () => {
-  state.isDragging = false;
+  const d = state.draw;
+  if (d) {
+    state.draw = null;
+    const rect = {
+      x0: Math.floor(Math.min(d.start.x, d.cur.x)),
+      y0: Math.floor(Math.min(d.start.y, d.cur.y)),
+      x1: Math.ceil(Math.max(d.start.x, d.cur.x)),
+      y1: Math.ceil(Math.max(d.start.y, d.cur.y))
+    };
+    if (rect.x1 - rect.x0 >= 5 && rect.y1 - rect.y0 >= 5) addRegion(rect);
+    return;
+  }
+  if (state.isPanning) {
+    state.isPanning = false;
+    updateCursor();
+  }
+});
+
+el.viewportContainer.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  if (state.draw) { state.draw = null; return; }
+  const item = currentItem();
+  const cv = canvasAt(e.clientX, e.clientY);
+  if (!item || !cv || state.isProcessing) return;
+  const pt = toImage(cv, e.clientX, e.clientY, false);
+  for (let i = item.regions.length - 1; i >= 0; i--) {
+    const r = item.regions[i].rect;
+    if (pt.x >= r.x0 && pt.x <= r.x1 && pt.y >= r.y0 && pt.y <= r.y1) { removeRegion(item.regions[i].id); return; }
+  }
+});
+
+window.addEventListener("keydown", (e) => {
+  if (state.modalOpen) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  const k = e.key.toLowerCase();
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (!state.spaceDown) { state.spaceDown = true; updateCursor(); }
+  } else if (e.key === "Escape") {
+    if (state.draw) state.draw = null;
+    else setTool("pan");
+  } else if ((e.ctrlKey || e.metaKey) && k === "z") {
+    e.preventDefault();
+    undoCurrent();
+  } else if (e.ctrlKey || e.metaKey || e.altKey) {
+    return;
+  } else if (k === "h" || k === "v") {
+    setTool("pan");
+  } else if (k === "r") {
+    setTool("rect");
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    el.btnSwapAll.click();
+  } else if (e.key === "Delete" || e.key === "Backspace") {
+    const item = currentItem();
+    if (item && item.regions.length && !state.isProcessing) {
+      e.preventDefault();
+      removeRegion(item.regions[item.regions.length - 1].id);
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Space") { state.spaceDown = false; updateCursor(); }
 });
 
 window.addEventListener("resize", renderViewport);
 
-let dragDepth = 0;
-window.addEventListener("dragenter", (e) => {
-  e.preventDefault();
-  dragDepth++;
-  el.dropOverlay.classList.remove("hidden");
-  el.dropOverlay.classList.add("flex");
-});
+function readAllDirEntries(reader) {
+  return new Promise((resolve) => {
+    const all = [];
+    const step = () => {
+      let tries = 0;
+      const read = () => reader.readEntries((batch) => {
+        if (!batch.length) resolve(all);
+        else { all.push(...batch); step(); }
+      }, () => { if (++tries < 3) setTimeout(read, 50); else resolve(all); });
+      read();
+    };
+    step();
+  });
+}
 
-window.addEventListener("dragover", (e) => {
-  e.preventDefault();
-});
+function entryToFile(entry) {
+  return new Promise((resolve) => entry.file((f) => resolve(f), () => resolve(null)));
+}
 
-window.addEventListener("dragleave", (e) => {
-  e.preventDefault();
-  dragDepth--;
-  if (dragDepth <= 0) {
-    dragDepth = 0;
-    el.dropOverlay.classList.add("hidden");
-    el.dropOverlay.classList.remove("flex");
+async function walkEntry(entry, prefix, out) {
+  if (!entry) return;
+  if (entry.isFile) {
+    const f = await entryToFile(entry);
+    if (f) out.push({ file: f, relPath: prefix ? `${prefix}/${f.name}` : f.name });
+  } else if (entry.isDirectory) {
+    const children = await readAllDirEntries(entry.createReader());
+    const next = prefix ? `${prefix}/${entry.name}` : entry.name;
+    for (const ch of children) await walkEntry(ch, next, out);
   }
+}
+
+async function walkHandle(hd, prefix, out) {
+  if (!hd) return;
+  if (hd.kind === "file") {
+    try {
+      const f = await hd.getFile();
+      out.push({ file: f, relPath: prefix ? `${prefix}/${f.name}` : f.name });
+    } catch (err) { console.warn(err); }
+  } else if (hd.kind === "directory") {
+    const next = prefix ? `${prefix}/${hd.name}` : hd.name;
+    try {
+      for await (const ch of hd.values()) await walkHandle(ch, next, out);
+    } catch (err) { console.warn(err); }
+  }
+}
+
+function hasFiles(e) {
+  const t = e.dataTransfer && e.dataTransfer.types;
+  return !!t && Array.from(t).includes("Files");
+}
+
+let dropHideTimer = null;
+function showDropOverlay() {
+  el.dropOverlay.style.display = "flex";
+  clearTimeout(dropHideTimer);
+  dropHideTimer = setTimeout(hideDropOverlay, 180);
+}
+function hideDropOverlay() {
+  clearTimeout(dropHideTimer);
+  el.dropOverlay.style.display = "none";
+}
+
+window.addEventListener("dragenter", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  showDropOverlay();
+});
+window.addEventListener("dragover", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = state.isProcessing || state.isLoading ? "none" : "copy";
+  showDropOverlay();
+});
+window.addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  hideDropOverlay();
+  if (state.isProcessing || state.isLoading) {
+    el.statusBarText.textContent = "BUSY — please wait before adding files";
+    return;
+  }
+  const dt = e.dataTransfer;
+  const plainFiles = Array.from(dt.files || []);
+  const entries = [];
+  const handles = [];
+  for (const it of Array.from(dt.items || [])) {
+    if (it.kind !== "file") continue;
+    if (it.getAsFileSystemHandle) { try { handles.push(it.getAsFileSystemHandle()); } catch (err) {} }
+    const en = it.webkitGetAsEntry ? it.webkitGetAsEntry() : (it.getAsEntry ? it.getAsEntry() : null);
+    if (en) entries.push(en);
+  }
+  loadDropped(entries, plainFiles, handles);
 });
 
-window.addEventListener("drop", async (e) => {
-  e.preventDefault();
-  dragDepth = 0;
-  el.dropOverlay.classList.add("hidden");
-  el.dropOverlay.classList.remove("flex");
-  if (state.isProcessing) return;
-
-  if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
-    const traversed = await traverseDataTransferItems(e.dataTransfer.items);
-    if (traversed.length > 0) {
-      await handleEntriesLoaded(traversed);
+async function loadDropped(entries, plainFiles, handles = []) {
+  state.isLoading = true;
+  el.statusBarText.textContent = "READING DROPPED FILES / FOLDERS...";
+  try {
+    let list = [];
+    if (entries.length) {
+      for (const en of entries) await walkEntry(en, "", list);
+    }
+    if (handles.length) {
+      const hl = [];
+      const hs = await Promise.all(handles.map((p) => Promise.resolve(p).catch(() => null)));
+      for (const hd of hs) await walkHandle(hd, "", hl);
+      if (hl.length > list.length) list = hl;
+    }
+    if (!list.length) list = plainFiles.map((f) => ({ file: f, relPath: f.name }));
+    if (!list.length) {
+      el.statusBarText.textContent = "NOTHING TO ADD";
       return;
     }
+    await handleEntriesLoaded(list);
+  } catch (err) {
+    console.error(err);
+    el.statusBarText.textContent = `DROP ERROR: ${err.message || err}`;
+  } finally {
+    state.isLoading = false;
+    refreshToolUI();
   }
-  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-    const fallbackList = Array.from(e.dataTransfer.files).map((f) => ({ file: f, relPath: f.name }));
-    await handleEntriesLoaded(fallbackList);
-  }
-});
+}
 
-el.btnSelectFiles.onclick = () => el.inputFiles.click();
-el.btnSelectFolder.onclick = () => el.inputFolder.click();
-el.sidebarDropZone.onclick = () => el.inputFiles.click();
-el.emptyDropCard.onclick = () => el.inputFiles.click();
+const openPicker = () => { if (!state.isProcessing && !state.isLoading) el.inputFiles.click(); };
+el.sidebarDropZone.onclick = openPicker;
+el.emptyDropCard.onclick = openPicker;
 
 el.inputFiles.onchange = async (e) => {
-  if (e.target.files.length) {
-    const list = Array.from(e.target.files).map((f) => ({ file: f, relPath: f.name }));
-    await handleEntriesLoaded(list);
-  }
+  const files = Array.from(e.target.files || []);
   e.target.value = "";
-};
-
-el.inputFolder.onchange = async (e) => {
-  if (e.target.files.length) {
-    const list = Array.from(e.target.files).map((f) => ({
-      file: f,
-      relPath: f.webkitRelativePath || f.name
-    }));
-    await handleEntriesLoaded(list);
+  if (!files.length) return;
+  state.isLoading = true;
+  try {
+    await handleEntriesLoaded(files.map((f) => ({ file: f, relPath: f.name })));
+  } finally {
+    state.isLoading = false;
+    refreshToolUI();
   }
-  e.target.value = "";
 };
 
-el.btnClear.onclick = () => {
-  if (state.isProcessing) return;
-  state.items = [];
-  state.filteredIndices = [];
-  state.selectedIndex = -1;
-  state.rootFolderNames.clear();
-  el.kpiElapsed.textContent = "0.00 s";
-  el.kpiSpeed.textContent = "0.0 files/s";
-  updateKPIs();
-  applyFilter();
-  renderViewport();
-  el.statusBarText.textContent = "CLEARED";
-};
-
+el.btnClearList.onclick = requestClearAll;
 el.searchInput.oninput = applyFilter;
+refreshToolUI();
+requestAnimationFrame(overlayLoop);
 </script>
 </body>
 </html>
