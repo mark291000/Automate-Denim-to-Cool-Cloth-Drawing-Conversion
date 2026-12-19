@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automate Denim-to-Cool-Cloth Drawing Conversion</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f8fafc; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  .canvas-grid-bg {
+    background-color: #f1f5f9;
+    background-image:
+      linear-gradient(to right, rgba(203, 213, 225, 0.45) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(203, 213, 225, 0.45) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden select-none font-sans relative">
+
+  <div id="dropOverlay" class="fixed inset-0 z-50 bg-orange-500/15 backdrop-blur-[2px] border-4 border-dashed border-orange-500 m-3 rounded-2xl hidden flex-col items-center justify-center pointer-events-none">
+    <div class="bg-white px-8 py-5 rounded-2xl shadow-xl border border-orange-200 text-center">
+      <div class="w-11 h-11 mx-auto mb-2.5 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+        </svg>
+      </div>
+      <div class="text-sm font-bold text-slate-800">Drop Files / Folders</div>
+    </div>
+  </div>
+
+  <header class="bg-white border-b border-slate-200 px-5 py-2.5 flex items-center justify-between shrink-0 shadow-xs">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center text-white shadow-sm shadow-orange-500/30 shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16M8 4v16M16 4v16"/>
+        </svg>
+      </div>
+      <span class="text-slate-900 font-extrabold tracking-tight text-base">Automate Denim-to-Cool-Cloth Drawing Conversion</span>
+    </div>
+
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <input type="file" id="inputFiles" multiple accept="image/png,image/jpeg,image/bmp,image/tiff" class="hidden">
+      <input type="file" id="inputFolder" webkitdirectory directory multiple class="hidden">
+
+      <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200/80 gap-1">
+        <button id="btnSelectFiles" class="px-3 py-1.5 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded-md shadow-2xs border border-slate-200/80 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+          Add Files
+        </button>
+        <button id="btnSelectFolder" class="px-3 py-1.5 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded-md shadow-2xs border border-slate-200/80 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"/>
+          </svg>
+          Add Folder
+        </button>
+        <button id="btnClear" class="px-2.5 py-1.5 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-semibold rounded-md transition">
+          Clear
+        </button>
+      </div>
+
+      <button id="btnConvertAll" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-sm shadow-orange-500/25 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+        </svg>
+        Convert All
+      </button>
+
+      <button id="btnStop" disabled class="px-3 py-2 bg-rose-500 hover:bg-rose-600 disabled:bg-slate-100 disabled:text-slate-400 text-white text-xs font-bold rounded-lg transition">
+        Stop
+      </button>
+
+      <button id="btnDownloadAll" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-sm transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+        </svg>
+        Download All (.ZIP)
+      </button>
+    </div>
+  </header>
+
+  <section class="bg-white border-b border-slate-200 px-5 py-2 shrink-0">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5 mb-2">
+      <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total</div>
+          <div id="kpiTotal" class="text-base font-mono font-extrabold text-slate-800">0</div>
+        </div>
+        <span class="w-1.5 h-7 rounded-full bg-slate-300"></span>
+      </div>
+      <div class="bg-orange-50/60 border border-orange-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-bold text-orange-600/80 uppercase tracking-wider">Converted</div>
+          <div id="kpiConverted" class="text-base font-mono font-extrabold text-orange-600">0</div>
+        </div>
+        <span class="w-1.5 h-7 rounded-full bg-orange-500"></span>
+      </div>
+      <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Unchanged</div>
+          <div id="kpiUnchanged" class="text-base font-mono font-extrabold text-slate-700">0</div>
+        </div>
+        <span class="w-1.5 h-7 rounded-full bg-emerald-500"></span>
+      </div>
+      <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Time</div>
+          <div id="kpiElapsed" class="text-base font-mono font-extrabold text-slate-800">0.00 s</div>
+        </div>
+        <span class="w-1.5 h-7 rounded-full bg-amber-400"></span>
+      </div>
+      <div class="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-1.5 flex items-center justify-between col-span-2 md:col-span-1">
+        <div>
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Speed</div>
+          <div id="kpiSpeed" class="text-base font-mono font-extrabold text-slate-800">0.0 files/s</div>
+        </div>
+        <span class="w-1.5 h-7 rounded-full bg-sky-400"></span>
+      </div>
+    </div>
+    <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+      <div id="progressBar" class="bg-gradient-to-r from-orange-500 to-amber-500 h-full w-0 transition-all duration-150"></div>
+    </div>
+  </section>
+
+  <main class="flex-1 flex overflow-hidden">
+    <aside class="w-80 bg-white border-r border-slate-200 flex flex-col shrink-0">
+      <div class="px-3.5 py-2 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Queue</span>
+        <span id="sidebarCount" class="px-2 py-0.5 text-[11px] font-mono font-bold bg-orange-100 text-orange-700 rounded-full">0</span>
+      </div>
+      <div class="p-2 border-b border-slate-100">
+        <div class="relative">
+          <input type="text" id="searchInput" placeholder="Search..." class="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-orange-500 outline-none rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 transition">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+          </svg>
+        </div>
+      </div>
+
+      <div id="sidebarList" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-slate-50/50"></div>
+
+      <div id="sidebarDropZone" class="p-2.5 bg-white border-t border-slate-200 shrink-0">
+        <div class="border-2 border-dashed border-orange-300 hover:border-orange-500 bg-orange-50/40 hover:bg-orange-50 rounded-xl py-3 px-3 text-center cursor-pointer transition flex items-center justify-center gap-2 text-orange-600">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+          <span class="text-xs font-bold">Drop or Click to Add More</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="flex-1 flex flex-col bg-slate-100 overflow-hidden">
+      <div class="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btnConvertCurrent" class="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-2xs transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+            </svg>
+            Convert Current
+          </button>
+
+          <button id="btnExportCurrent" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-lg shadow-2xs transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+            </svg>
+            Export Current PNG
+          </button>
+
+          <div class="h-5 w-px bg-slate-200 mx-1"></div>
+
+          <button id="btnCompare" class="px-3 py-1.5 bg-slate-100 hover:bg-orange-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z"/>
+            </svg>
+            Compare: OFF
+          </button>
+
+          <button id="btnToggleSingle" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition">
+            View: Processed
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <button id="btnFit" class="px-2.5 py-1 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded shadow-2xs transition">
+            Fit
+          </button>
+          <button id="btnActual" class="px-2.5 py-1 bg-white hover:bg-orange-50 hover:text-orange-600 text-slate-700 text-xs font-semibold rounded shadow-2xs transition">
+            100%
+          </button>
+          <span id="zoomLabel" class="text-[11px] font-mono font-bold text-slate-600 px-2">100%</span>
+        </div>
+      </div>
+
+      <div id="viewportContainer" class="flex-1 relative overflow-hidden canvas-grid-bg cursor-grab active:cursor-grabbing">
+        <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6">
+          <div id="emptyDropCard" class="bg-white/95 border-2 border-dashed border-orange-300 hover:border-orange-500 rounded-2xl px-10 py-8 text-center shadow-sm cursor-pointer transition">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center border border-orange-200">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+              </svg>
+            </div>
+            <div class="text-sm font-bold text-slate-800">Drop Files / Folders Here</div>
+          </div>
+        </div>
+
+        <div id="singleView" class="w-full h-full relative overflow-hidden hidden">
+          <canvas id="singleCanvas" class="absolute top-0 left-0"></canvas>
+        </div>
+
+        <div id="compareView" class="w-full h-full grid grid-cols-2 divide-x-2 divide-orange-500 hidden">
+          <div class="relative overflow-hidden w-full h-full">
+            <div class="absolute top-3 left-3 z-10 px-3 py-1 bg-white/95 border border-slate-300 shadow-xs rounded-md text-[11px] font-mono font-bold text-slate-700 pointer-events-none">
+              DENIM (ORIGINAL)
+            </div>
+            <canvas id="origCanvas" class="absolute top-0 left-0"></canvas>
+          </div>
+          <div class="relative overflow-hidden w-full h-full">
+            <div class="absolute top-3 left-3 z-10 px-3 py-1 bg-orange-500 shadow-xs rounded-md text-[11px] font-mono font-bold text-white pointer-events-none">
+              COOL-CLOTH
+            </div>
+            <canvas id="procCanvas" class="absolute top-0 left-0"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 px-5 py-1.5 flex items-center justify-between text-[11px] font-mono shrink-0 gap-4">
+    <div id="statusBarText" class="text-slate-500 font-medium truncate">READY</div>
+    <div class="flex items-center gap-4 shrink-0">
+      <div id="fileMetaText" class="text-orange-600 font-bold"></div>
+      <div class="text-slate-300 hidden sm:block">|</div>
+      <div class="text-slate-500 font-semibold">Contact <span class="text-orange-600 font-bold">Mark Dang</span> for app updates</div>
+    </div>
+  </footer>
+
+<script>
+const CARO_R = 168.0, CARO_G = 62.0, CARO_B = 62.0;
+const SUPPORTED_EXTS = new Set(["png", "jpg", "jpeg", "bmp", "tif", "tiff"]);
+
+const state = {
+  items: [],
+  filteredIndices: [],
+  selectedIndex: -1,
+  rootFolderNames: new Set(),
+  compareMode: false,
+  showOriginalSingle: false,
+  zoom: 1.0,
+  fitMode: true,
+  panX: 0,
+  panY: 0,
+  isDragging: false,
+  dragStartX: 0,
+  dragStartY: 0,
+  isProcessing: false,
+  cancelRequested: false,
+  startTime: 0
+};
+
+const el = {
+  dropOverlay: document.getElementById("dropOverlay"),
+  inputFiles: document.getElementById("inputFiles"),
+  inputFolder: document.getElementById("inputFolder"),
+  btnSelectFiles: document.getElementById("btnSelectFiles"),
+  btnSelectFolder: document.getElementById("btnSelectFolder"),
+  btnClear: document.getElementById("btnClear"),
+  btnConvertAll: document.getElementById("btnConvertAll"),
+  btnStop: document.getElementById("btnStop"),
+  btnDownloadAll: document.getElementById("btnDownloadAll"),
+  btnConvertCurrent: document.getElementById("btnConvertCurrent"),
+  btnExportCurrent: document.getElementById("btnExportCurrent"),
+  btnCompare: document.getElementById("btnCompare"),
+  btnToggleSingle: document.getElementById("btnToggleSingle"),
+  btnFit: document.getElementById("btnFit"),
+  btnActual: document.getElementById("btnActual"),
+  zoomLabel: document.getElementById("zoomLabel"),
+  kpiTotal: document.getElementById("kpiTotal"),
+  kpiConverted: document.getElementById("kpiConverted"),
+  kpiUnchanged: document.getElementById("kpiUnchanged"),
+  kpiElapsed: document.getElementById("kpiElapsed"),
+  kpiSpeed: document.getElementById("kpiSpeed"),
+  progressBar: document.getElementById("progressBar"),
+  sidebarCount: document.getElementById("sidebarCount"),
+  searchInput: document.getElementById("searchInput"),
+  sidebarList: document.getElementById("sidebarList"),
+  sidebarDropZone: document.getElementById("sidebarDropZone"),
+  emptyDropCard: document.getElementById("emptyDropCard"),
+  viewportContainer: document.getElementById("viewportContainer"),
+  emptyState: document.getElementById("emptyState"),
+  singleView: document.getElementById("singleView"),
+  compareView: document.getElementById("compareView"),
+  singleCanvas: document.getElementById("singleCanvas"),
+  origCanvas: document.getElementById("origCanvas"),
+  procCanvas: document.getElementById("procCanvas"),
+  statusBarText: document.getElementById("statusBarText"),
+  fileMetaText: document.getElementById("fileMetaText")
+};
+
+function buildLineOffsets(length, angleDeg) {
+  const size = length % 2 === 1 ? length : length + 1;
+  const half = Math.floor(size / 2);
+  const rad = (angleDeg * Math.PI) / 180.0;
+  const dx = Math.cos(rad) * (size * 0.7);
+  const dy = Math.sin(rad) * (size * 0.7);
+  const x0 = Math.round(half - dx);
+  const y0 = Math.round(half - dy);
+  const x1 = Math.round(half + dx);
+  const y1 = Math.round(half + dy);
+
+  const offsets = [];
+  const adx = Math.abs(x1 - x0);
+  const ady = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  let err = adx - ady;
+  let cx = x0, cy = y0;
+
+  while (true) {
+    if (cx >= 0 && cx < size && cy >= 0 && cy < size) {
+      offsets.push([cx - half, cy - half]);
+    }
+    if (cx === x1 && cy === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -ady) { err -= ady; cx += sx; }
+    if (e2 < adx) { err += adx; cy += sy; }
+  }
+  return offsets;
+}
+
+function morphErode(mask, w, h, offsets) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      if (!mask[rowOff + x]) continue;
+      let ok = true;
+      for (let k = 0; k < offsets.length; k++) {
+        const nx = x + offsets[k][0];
+        const ny = y + offsets[k][1];
+        if (nx < 0 || nx >= w || ny < 0 || ny >= h || !mask[ny * w + nx]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) out[rowOff + x] = 1;
+    }
+  }
+  return out;
+}
+
+function morphDilate(mask, w, h, offsets) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      if (!mask[rowOff + x]) continue;
+      for (let k = 0; k < offsets.length; k++) {
+        const nx = x + offsets[k][0];
+        const ny = y + offsets[k][1];
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+          out[ny * w + nx] = 1;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function morphOpen(mask, w, h, offsets) {
+  return morphDilate(morphErode(mask, w, h, offsets), w, h, offsets);
+}
+
+function morphClose3x3(mask, w, h) {
+  const box = [[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]];
+  return morphErode(morphDilate(mask, w, h, box), w, h, box);
+}
+
+function morphClose7x7(mask, w, h) {
+  const box = [];
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) box.push([dx, dy]);
+  }
+  return morphErode(morphDilate(mask, w, h, box), w, h, box);
+}
+
+function detectHatchAngle(maskBs, w, h) {
+  const pts = [];
+  const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 25000)));
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      if (maskBs[y * w + x]) pts.push([x, y]);
+    }
+  }
+  if (pts.length < 30) return 45.0;
+
+  let bestAngle = 45.0;
+  let bestVar = -1.0;
+  const maxDim = Math.ceil(Math.hypot(w, h)) + 4;
+  const hist = new Float64Array(maxDim * 2);
+
+  const evalAngle = (ang) => {
+    const rad = (ang * Math.PI) / 180.0;
+    const s = Math.sin(rad);
+    const c = Math.cos(rad);
+    hist.fill(0);
+    let minB = maxDim * 2, maxB = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const u = pts[i][0] * s + pts[i][1] * c;
+      const bin = Math.round(u) + maxDim;
+      if (bin >= 0 && bin < hist.length) {
+        hist[bin]++;
+        if (bin < minB) minB = bin;
+        if (bin > maxB) maxB = bin;
+      }
+    }
+    const len = maxB - minB + 1;
+    if (len < 10) return -1;
+    let sum = 0, sumSq = 0;
+    for (let b = minB; b <= maxB; b++) {
+      const v = hist[b];
+      sum += v;
+      sumSq += v * v;
+    }
+    const mean = sum / len;
+    return (sumSq / len) - (mean * mean);
+  };
+
+  for (let ang = 35.0; ang <= 55.0; ang += 0.5) {
+    const v = evalAngle(ang);
+    if (v > bestVar) { bestVar = v; bestAngle = ang; }
+  }
+  for (let ang = bestAngle - 0.6; ang <= bestAngle + 0.6; ang += 0.15) {
+    const v = evalAngle(ang);
+    if (v > bestVar) { bestVar = v; bestAngle = ang; }
+  }
+  return bestAngle;
+}
+
+function fillEnclosedHoles(mask, w, h) {
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0, tail = 0;
+
+  for (let x = 0; x < w; x++) {
+    if (!mask[x] && !visited[x]) { visited[x] = 1; queue[tail++] = x; }
+    const bIdx = (h - 1) * w + x;
+    if (!mask[bIdx] && !visited[bIdx]) { visited[bIdx] = 1; queue[tail++] = bIdx; }
+  }
+  for (let y = 0; y < h; y++) {
+    const lIdx = y * w;
+    if (!mask[lIdx] && !visited[lIdx]) { visited[lIdx] = 1; queue[tail++] = lIdx; }
+    const rIdx = y * w + (w - 1);
+    if (!mask[rIdx] && !visited[rIdx]) { visited[rIdx] = 1; queue[tail++] = rIdx; }
+  }
+
+  while (head < tail) {
+    const idx = queue[head++];
+    const x = idx % w;
+    const y = (idx - x) / w;
+    if (x > 0 && !mask[idx - 1] && !visited[idx - 1]) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+    if (x < w - 1 && !mask[idx + 1] && !visited[idx + 1]) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+    if (y > 0 && !mask[idx - w] && !visited[idx - w]) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+    if (y < h - 1 && !mask[idx + w] && !visited[idx + w]) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+  }
+
+  for (let i = 0; i < w * h; i++) {
+    if (!visited[i]) mask[i] = 1;
+  }
+}
+
+function findTargetRegions(data, w, h, redMask, maskBs, maskSl, bestAngle) {
+  const n = w * h;
+  const darkOutline = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    if (data[p] < 145 && data[p + 1] < 145 && data[p + 2] < 145) {
+      darkOutline[i] = 1;
+    }
+  }
+
+  const hOffsets = [];
+  for (let dx = -12; dx <= 12; dx++) hOffsets.push([dx, 0]);
+  const vOffsets = [];
+  for (let dy = -12; dy <= 12; dy++) vOffsets.push([0, dy]);
+
+  const horizRed = morphOpen(redMask, w, h, hOffsets);
+  const vertRed = morphOpen(redMask, w, h, vOffsets);
+
+  const boundary = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (darkOutline[i] || horizRed[i] || vertRed[i]) boundary[i] = 1;
+  }
+  const boundaryClosed = morphClose3x3(boundary, w, h);
+
+  const visited = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  const targetRegion = new Uint8Array(n);
+  const coveredBs = new Uint8Array(n);
+  const regionsList = [];
+  const maxPartArea = n * 0.30;
+
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const start = y * w + x;
+      if (boundaryClosed[start] || visited[start]) continue;
+
+      let head = 0, tail = 0;
+      visited[start] = 1;
+      queue[tail++] = start;
+      let minX = x, maxX = x, minY = y, maxY = y;
+      let bsHits = 0, slHits = 0;
+
+      while (head < tail) {
+        const idx = queue[head++];
+        const cx = idx % w;
+        const cy = (idx - cx) / w;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+        if (maskBs[idx]) bsHits++;
+        if (maskSl[idx]) slHits++;
+
+        if (cx > 1 && !boundaryClosed[idx - 1] && !visited[idx - 1]) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+        if (cx < w - 2 && !boundaryClosed[idx + 1] && !visited[idx + 1]) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+        if (cy > 1 && !boundaryClosed[idx - w] && !visited[idx - w]) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+        if (cy < h - 2 && !boundaryClosed[idx + w] && !visited[idx + w]) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+      }
+
+      const area = tail;
+      const bw = maxX - minX + 1;
+      const bh = maxY - minY + 1;
+      if (area < 45 || area > maxPartArea || bw > w * 0.85 || bh > h * 0.85) continue;
+      if (bsHits < 10 || slHits > 0.25 * bsHits) continue;
+
+      const compIndices = queue.slice(0, tail);
+      for (let k = 0; k < tail; k++) {
+        const pIdx = compIndices[k];
+        targetRegion[pIdx] = 1;
+        if (maskBs[pIdx]) coveredBs[pIdx] = 1;
+      }
+      regionsList.push({ area, indices: compIndices, minX, maxX, minY, maxY });
+    }
+  }
+
+  let remCount = 0;
+  const remBs = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (maskBs[i] && !coveredBs[i]) { remBs[i] = 1; remCount++; }
+  }
+
+  if (remCount > 30) {
+    const kPerp = buildLineOffsets(15, -bestAngle);
+    const kAlong = buildLineOffsets(9, bestAngle);
+    let zones = morphErode(morphDilate(remBs, w, h, kPerp), w, h, kPerp);
+    zones = morphDilate(zones, w, h, kAlong);
+    for (let i = 0; i < n; i++) {
+      if (boundaryClosed[i]) zones[i] = 0;
+    }
+
+    const zVis = new Uint8Array(n);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const start = y * w + x;
+        if (!zones[start] || zVis[start]) continue;
+        let head = 0, tail = 0;
+        zVis[start] = 1;
+        queue[tail++] = start;
+        let minX = x, maxX = x, minY = y, maxY = y;
+        let bsHits = 0, slHits = 0;
+
+        while (head < tail) {
+          const idx = queue[head++];
+          const cx = idx % w;
+          const cy = (idx - cx) / w;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+          if (remBs[idx]) bsHits++;
+          if (maskSl[idx]) slHits++;
+
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx > 0 && nx < w - 1 && ny > 0 && ny < h - 1) {
+                const nIdx = ny * w + nx;
+                if (zones[nIdx] && !zVis[nIdx]) { zVis[nIdx] = 1; queue[tail++] = nIdx; }
+              }
+            }
+          }
+        }
+        const area = tail;
+        if (area < 60 || area > maxPartArea) continue;
+        if (bsHits < 12 || slHits > 0.25 * bsHits) continue;
+        const compIndices = queue.slice(0, tail);
+        for (let k = 0; k < tail; k++) targetRegion[compIndices[k]] = 1;
+        regionsList.push({ area, indices: compIndices, minX, maxX, minY, maxY });
+      }
+    }
+  }
+
+  let hasTarget = false;
+  for (let i = 0; i < n; i++) {
+    if (targetRegion[i]) { hasTarget = true; break; }
+  }
+  if (!hasTarget) return { targetRegion: null, regionsList: [] };
+
+  let refined = morphClose7x7(targetRegion, w, h);
+  const box3 = [[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]];
+  refined = morphDilate(refined, w, h, box3);
+  for (let i = 0; i < n; i++) {
+    if (boundary[i]) refined[i] = 0;
+  }
+  fillEnclosedHoles(refined, w, h);
+  for (let i = 0; i < n; i++) {
+    if (boundary[i]) refined[i] = 0;
+  }
+
+  return { targetRegion: refined, regionsList };
+}
+
+function measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle) {
+  if (!regionsList.length) return { pitch: 8.0, thickness: 1.0 };
+
+  regionsList.sort((a, b) => b.area - a.area);
+  const sampleRegions = regionsList.slice(0, Math.min(3, regionsList.length));
+
+  const rad = (bestAngle * Math.PI) / 180.0;
+  const sinA = Math.sin(rad);
+  const cosA = Math.cos(rad);
+  const maxDim = Math.ceil(Math.hypot(w, h)) + 8;
+
+  const pitchCandidates = [];
+  const fwhmWidths = [];
+
+  for (const reg of sampleRegions) {
+    const lineStrength = new Float64Array(maxDim * 2);
+    const regCounts = new Float64Array(maxDim * 2);
+
+    for (let k = 0; k < reg.indices.length; k++) {
+      const idx = reg.indices[k];
+      const x = idx % w;
+      const y = (idx - x) / w;
+      const u = x * sinA + y * cosA;
+      const bin = Math.round(u) + maxDim;
+      if (bin >= 0 && bin < lineStrength.length) {
+        regCounts[bin]++;
+        const p = idx * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        const minGb = Math.min(g, b);
+        const redness = Math.max(0, r - minGb) / 255.0;
+        if (maskBs[idx] || redness > 0.25) {
+          lineStrength[bin] += redness;
+        }
+      }
+    }
+
+    const validBins = [];
+    const nonZeroReg = [];
+    for (let i = 0; i < regCounts.length; i++) {
+      if (regCounts[i] > 0) nonZeroReg.push(regCounts[i]);
+    }
+    if (nonZeroReg.length < 14) continue;
+    nonZeroReg.sort((a, b) => a - b);
+    const minRegThresh = Math.max(8.0, nonZeroReg[Math.floor(nonZeroReg.length * 0.30)]);
+
+    for (let i = 0; i < regCounts.length; i++) {
+      if (regCounts[i] >= minRegThresh) validBins.push(i);
+    }
+    if (validBins.length < 14) continue;
+
+    const startBin = validBins[0];
+    const endBin = validBins[validBins.length - 1];
+    const segLen = endBin - startBin + 1;
+    const profile = new Float64Array(segLen);
+    for (let i = 0; i < segLen; i++) {
+      const b = startBin + i;
+      profile[i] = regCounts[b] > 0 ? lineStrength[b] / regCounts[b] : 0;
+    }
+
+    const sortedP = Array.from(profile).sort((a, b) => a - b);
+    const floorVal = sortedP[Math.floor(segLen * 0.15)];
+    const peakVal = sortedP[Math.floor(segLen * 0.92)];
+    const span = peakVal - floorVal;
+    if (span < 0.08) continue;
+
+    const thresh = floorVal + span * 0.45;
+    const peaks = [];
+    for (let i = 1; i < segLen - 1; i++) {
+      if (profile[i] > thresh && profile[i] >= profile[i - 1] && profile[i] >= profile[i + 1]) {
+        if (!peaks.length || (i - peaks[peaks.length - 1]) >= 4) {
+          peaks.push(i);
+        }
+      }
+    }
+
+    if (peaks.length >= 3) {
+      for (let i = 1; i < peaks.length; i++) {
+        const d = peaks[i] - peaks[i - 1];
+        if (d >= 4 && d <= 28) pitchCandidates.push(d);
+      }
+    }
+
+    for (const pk of peaks) {
+      const halfMax = floorVal + (profile[pk] - floorVal) * 0.5;
+      let leftPos = pk;
+      while (leftPos > 0 && profile[leftPos] > halfMax) leftPos--;
+      if (leftPos < pk && profile[leftPos + 1] > profile[leftPos]) {
+        leftPos += (halfMax - profile[leftPos]) / (profile[leftPos + 1] - profile[leftPos]);
+      }
+
+      let rightPos = pk;
+      while (rightPos < segLen - 1 && profile[rightPos] > halfMax) rightPos++;
+      if (rightPos > pk && profile[rightPos - 1] > profile[rightPos]) {
+        rightPos -= (halfMax - profile[rightPos]) / (profile[rightPos - 1] - profile[rightPos]);
+      }
+
+      const widthVal = rightPos - leftPos;
+      if (widthVal >= 0.6 && widthVal <= 6.0) {
+        fwhmWidths.push(widthVal);
+      }
+    }
+  }
+
+  let pitch = 8.0;
+  if (pitchCandidates.length > 0) {
+    pitchCandidates.sort((a, b) => a - b);
+    pitch = pitchCandidates[Math.floor(pitchCandidates.length / 2)];
+  }
+
+  let thickness = 1.1;
+  if (fwhmWidths.length > 0) {
+    fwhmWidths.sort((a, b) => a - b);
+    const medianWidth = fwhmWidths[Math.floor(fwhmWidths.length / 2)];
+    thickness = Math.max(0.75, Math.min(pitch * 0.32, medianWidth * 0.88));
+  }
+
+  return { pitch, thickness };
+}
+
+function processImageData(srcImageData) {
+  const w = srcImageData.width;
+  const h = srcImageData.height;
+  const n = w * h;
+  const outImageData = new ImageData(new Uint8ClampedArray(srcImageData.data), w, h);
+  const data = outImageData.data;
+
+  const redMask = new Uint8Array(n);
+  let redCount = 0;
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    const r = data[p], g = data[p + 1], b = data[p + 2];
+    if (r > 135 && (r - g) > 50 && (r - b) > 50) {
+      redMask[i] = 1;
+      redCount++;
+    }
+  }
+  if (redCount < 60) return { imageData: outImageData, modified: false };
+
+  const kBsInit = buildLineOffsets(13, 45.0);
+  const maskBsInit = morphOpen(redMask, w, h, kBsInit);
+  let bsInitCount = 0;
+  for (let i = 0; i < n; i++) if (maskBsInit[i]) bsInitCount++;
+  if (bsInitCount < 30) return { imageData: outImageData, modified: false };
+
+  const bestAngle = detectHatchAngle(maskBsInit, w, h);
+  const kBsExact = buildLineOffsets(13, bestAngle);
+  const kSlExact = buildLineOffsets(13, -bestAngle);
+  const maskBs = morphOpen(redMask, w, h, kBsExact);
+  const maskSl = morphOpen(redMask, w, h, kSlExact);
+
+  const { targetRegion, regionsList } = findTargetRegions(data, w, h, redMask, maskBs, maskSl, bestAngle);
+  if (!targetRegion) return { imageData: outImageData, modified: false };
+
+  const { pitch, thickness } = measureExactPerImageGeometry(data, maskBs, w, h, regionsList, bestAngle);
+
+  for (let i = 0; i < n; i++) {
+    if (!targetRegion[i]) continue;
+    const p = i * 4;
+    const r = data[p], g = data[p + 1], b = data[p + 2];
+    if ((b - r) > 30) {
+      targetRegion[i] = 0;
+      continue;
+    }
+    if (r > 110 && (r - g) > 20 && (r - b) > 20) {
+      const minGb = Math.min(g, b);
+      const alphaOld = Math.max(0.0, Math.min(1.0, (r - minGb) / 255.0));
+      data[p] = Math.round(255.0 * (1.0 - alphaOld) + CARO_R * alphaOld);
+      data[p + 1] = Math.round(255.0 * (1.0 - alphaOld) + CARO_G * alphaOld);
+      data[p + 2] = Math.round(255.0 * (1.0 - alphaOld) + CARO_B * alphaOld);
+    }
+  }
+
+  const radSl = (-bestAngle * Math.PI) / 180.0;
+  const sinSl = Math.sin(radSl);
+  const cosSl = Math.cos(radSl);
+  const halfW = thickness * 0.5;
+  const halfPitch = pitch * 0.5;
+  let anyPainted = false;
+
+  for (let y = 0; y < h; y++) {
+    const yTerm = -y * cosSl;
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const idx = rowOff + x;
+      if (!targetRegion[idx]) continue;
+
+      const u = x * sinSl + yTerm;
+      const modVal = (((u + halfPitch) % pitch) + pitch) % pitch;
+      const distToLine = Math.abs(modVal - halfPitch);
+      const alpha = Math.max(0.0, Math.min(1.0, halfW + 0.35 - distToLine));
+
+      if (alpha > 0.02) {
+        anyPainted = true;
+        const lineR = 255.0 * (1.0 - alpha) + CARO_R * alpha;
+        const lineG = 255.0 * (1.0 - alpha) + CARO_G * alpha;
+        const lineB = 255.0 * (1.0 - alpha) + CARO_B * alpha;
+
+        const p = idx * 4;
+        data[p] = Math.min(data[p], Math.round(lineR));
+        data[p + 1] = Math.min(data[p + 1], Math.round(lineG));
+        data[p + 2] = Math.min(data[p + 2], Math.round(lineB));
+      }
+    }
+  }
+
+  return { imageData: outImageData, modified: anyPainted, pitch, thickness };
+}
+
+function loadFileToImageData(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      resolve({
+        imageData: ctx.getImageData(0, 0, c.width, c.height),
+        width: c.width,
+        height: c.height
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Failed to load image"));
+    };
+    img.src = url;
+  });
+}
+
+function imageDataToDataURL(imageData, maxW = 0, maxH = 0) {
+  const srcC = document.createElement("canvas");
+  srcC.width = imageData.width;
+  srcC.height = imageData.height;
+  srcC.getContext("2d").putImageData(imageData, 0, 0);
+  if (!maxW || !maxH) return srcC.toDataURL("image/png");
+
+  const scale = Math.min(maxW / imageData.width, maxH / imageData.height, 1.0);
+  const dw = Math.max(1, Math.round(imageData.width * scale));
+  const dh = Math.max(1, Math.round(imageData.height * scale));
+  const dstC = document.createElement("canvas");
+  dstC.width = dw;
+  dstC.height = dh;
+  dstC.getContext("2d").drawImage(srcC, 0, 0, dw, dh);
+  return dstC.toDataURL("image/png");
+}
+
+function imageDataToBlob(imageData) {
+  return new Promise((resolve) => {
+    const c = document.createElement("canvas");
+    c.width = imageData.width;
+    c.height = imageData.height;
+    c.getContext("2d").putImageData(imageData, 0, 0);
+    c.toBlob((blob) => resolve(blob), "image/png");
+  });
+}
+
+async function handleEntriesLoaded(entriesList) {
+  const validFiles = entriesList.filter((item) => {
+    const ext = item.file.name.split(".").pop().toLowerCase();
+    return SUPPORTED_EXTS.has(ext);
+  });
+
+  if (!validFiles.length) {
+    el.statusBarText.textContent = "NO VALID IMAGES";
+    return;
+  }
+
+  validFiles.sort((a, b) => a.relPath.localeCompare(b.relPath));
+
+  const existingKeys = new Set(
+    state.items.map((it) => `${it.relPath}::${it.file.size}::${it.file.lastModified}`)
+  );
+
+  let added = 0;
+  for (let i = 0; i < validFiles.length; i++) {
+    const { file, relPath } = validFiles[i];
+    const uniqueKey = `${relPath}::${file.size}::${file.lastModified}`;
+    if (existingKeys.has(uniqueKey)) continue;
+
+    if (relPath.includes("/")) {
+      state.rootFolderNames.add(relPath.split("/")[0]);
+    }
+
+    el.statusBarText.textContent = `LOADING [${i + 1}/${validFiles.length}]`;
+    try {
+      const { imageData, width, height } = await loadFileToImageData(file);
+      const thumbUrl = imageDataToDataURL(imageData, 260, 125);
+      state.items.push({
+        file,
+        name: file.name,
+        relPath,
+        width,
+        height,
+        status: "PENDING",
+        origData: imageData,
+        procData: null,
+        thumbUrl,
+        geomInfo: ""
+      });
+      existingKeys.add(uniqueKey);
+      added++;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  updateKPIs();
+  applyFilter();
+  if (state.selectedIndex === -1 && state.filteredIndices.length > 0) {
+    selectItem(state.filteredIndices[0]);
+  }
+  el.statusBarText.textContent = `ADDED ${added} FILE(S) | TOTAL: ${state.items.length}`;
+}
+
+async function traverseDataTransferItems(dataTransferItems) {
+  const results = [];
+
+  const readAllEntries = (dirReader) => {
+    return new Promise((resolve) => {
+      const all = [];
+      const readBatch = () => {
+        dirReader.readEntries((batch) => {
+          if (!batch.length) {
+            resolve(all);
+          } else {
+            all.push(...batch);
+            readBatch();
+          }
+        });
+      };
+      readBatch();
+    });
+  };
+
+  const traverseEntry = async (entry, pathPrefix) => {
+    if (entry.isFile) {
+      await new Promise((resolve) => {
+        entry.file((file) => {
+          const relPath = pathPrefix ? `${pathPrefix}/${file.name}` : file.name;
+          results.push({ file, relPath });
+          resolve();
+        });
+      });
+    } else if (entry.isDirectory) {
+      const dirReader = entry.createReader();
+      const children = await readAllEntries(dirReader);
+      const nextPrefix = pathPrefix ? `${pathPrefix}/${entry.name}` : entry.name;
+      for (const child of children) {
+        await traverseEntry(child, nextPrefix);
+      }
+    }
+  };
+
+  const entries = [];
+  for (let i = 0; i < dataTransferItems.length; i++) {
+    const entry = dataTransferItems[i].webkitGetAsEntry ? dataTransferItems[i].webkitGetAsEntry() : null;
+    if (entry) entries.push(entry);
+  }
+
+  for (const entry of entries) {
+    await traverseEntry(entry, "");
+  }
+  return results;
+}
+
+function updateKPIs() {
+  const total = state.items.length;
+  const converted = state.items.filter((it) => it.status === "CONVERTED").length;
+  const unchanged = state.items.filter((it) => it.status === "UNCHANGED").length;
+  const done = converted + unchanged;
+
+  el.kpiTotal.textContent = total;
+  el.kpiConverted.textContent = converted;
+  el.kpiUnchanged.textContent = unchanged;
+  el.progressBar.style.width = total > 0 ? `${(done / total) * 100}%` : "0%";
+}
+
+function applyFilter() {
+  const q = el.searchInput.value.trim().toLowerCase();
+  state.filteredIndices = [];
+  for (let i = 0; i < state.items.length; i++) {
+    if (!q || state.items[i].relPath.toLowerCase().includes(q)) {
+      state.filteredIndices.push(i);
+    }
+  }
+  el.sidebarCount.textContent = `${state.filteredIndices.length}/${state.items.length}`;
+  renderSidebar();
+}
+
+function renderSidebar() {
+  el.sidebarList.innerHTML = "";
+  const frag = document.createDocumentFragment();
+
+  for (const idx of state.filteredIndices) {
+    const item = state.items[idx];
+    const isSel = idx === state.selectedIndex;
+
+    const card = document.createElement("div");
+    card.className = `p-2.5 rounded-xl border-2 cursor-pointer transition shadow-2xs ${
+      isSel ? "bg-orange-50/70 border-orange-500" : "bg-white border-slate-200/80 hover:border-orange-300"
+    }`;
+    card.onclick = () => selectItem(idx);
+
+    let badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-slate-100 text-slate-500">PENDING</span>`;
+    if (item.status === "CONVERTED") {
+      badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-orange-100 text-orange-700">COOL-CLOTH</span>`;
+    } else if (item.status === "UNCHANGED") {
+      badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-emerald-100 text-emerald-700">UNCHANGED</span>`;
+    }
+
+    const parts = item.relPath.split("/");
+    const subFolder = parts.length > 1 ? "/" + parts.slice(0, -1).join("/") : "/";
+
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-1 mb-1">
+        <span class="text-xs font-bold text-slate-800 truncate" title="${item.name}">#${idx + 1} ${item.name}</span>
+        ${badgeHtml}
+      </div>
+      <div class="text-[10px] font-mono text-slate-400 truncate mb-2" title="${item.relPath}">
+        ${subFolder} &bull; ${item.width}x${item.height}
+      </div>
+      <div class="w-full h-28 bg-slate-50 border border-slate-100 rounded-lg overflow-hidden flex items-center justify-center">
+        <img src="${item.thumbUrl}" class="max-w-full max-h-full object-contain">
+      </div>
+    `;
+    frag.appendChild(card);
+  }
+  el.sidebarList.appendChild(frag);
+}
+
+function selectItem(idx) {
+  if (idx < 0 || idx >= state.items.length) return;
+  state.selectedIndex = idx;
+  state.fitMode = true;
+  state.panX = 0;
+  state.panY = 0;
+  renderSidebar();
+  renderViewport();
+}
+
+function renderViewport() {
+  if (state.selectedIndex < 0 || state.selectedIndex >= state.items.length) {
+    el.emptyState.classList.remove("hidden");
+    el.singleView.classList.add("hidden");
+    el.compareView.classList.add("hidden");
+    el.fileMetaText.textContent = "";
+    return;
+  }
+
+  el.emptyState.classList.add("hidden");
+  const item = state.items[state.selectedIndex];
+  const procOrOrig = item.procData || item.origData;
+
+  if (state.compareMode) {
+    el.singleView.classList.add("hidden");
+    el.compareView.classList.remove("hidden");
+
+    const halfW = el.viewportContainer.clientWidth / 2;
+    const fullH = el.viewportContainer.clientHeight;
+
+    if (state.fitMode) {
+      state.zoom = Math.min((halfW - 32) / item.width, (fullH - 32) / item.height, 1.5);
+    }
+    drawCanvasCentered(el.origCanvas, item.origData, halfW, fullH);
+    drawCanvasCentered(el.procCanvas, procOrOrig, halfW, fullH);
+  } else {
+    el.compareView.classList.add("hidden");
+    el.singleView.classList.remove("hidden");
+
+    const fullW = el.viewportContainer.clientWidth;
+    const fullH = el.viewportContainer.clientHeight;
+    const activeData = state.showOriginalSingle ? item.origData : procOrOrig;
+
+    if (state.fitMode) {
+      state.zoom = Math.min((fullW - 40) / item.width, (fullH - 40) / item.height, 1.5);
+    }
+    drawCanvasCentered(el.singleCanvas, activeData, fullW, fullH);
+  }
+
+  el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+  const geomSuffix = item.geomInfo ? ` | ${item.geomInfo}` : "";
+  el.fileMetaText.textContent = `${item.relPath} [${item.width}x${item.height}]${geomSuffix}`;
+}
+
+function drawCanvasCentered(canvas, imageData, boxW, boxH) {
+  const dw = Math.max(1, Math.round(imageData.width * state.zoom));
+  const dh = Math.max(1, Math.round(imageData.height * state.zoom));
+
+  canvas.width = boxW;
+  canvas.height = boxH;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, boxW, boxH);
+  ctx.imageSmoothingEnabled = state.zoom < 1.0;
+
+  const offC = document.createElement("canvas");
+  offC.width = imageData.width;
+  offC.height = imageData.height;
+  offC.getContext("2d").putImageData(imageData, 0, 0);
+
+  const cx = Math.round((boxW - dw) / 2 + state.panX);
+  const cy = Math.round((boxH - dh) / 2 + state.panY);
+  ctx.drawImage(offC, cx, cy, dw, dh);
+}
+
+function convertSingleItem(idx) {
+  const item = state.items[idx];
+  const res = processImageData(item.origData);
+  item.procData = res.imageData;
+  item.status = res.modified ? "CONVERTED" : "UNCHANGED";
+  item.thumbUrl = imageDataToDataURL(res.imageData, 260, 125);
+  if (res.modified) {
+    item.geomInfo = `Pitch: ${res.pitch.toFixed(1)}px • Line: ${res.thickness.toFixed(2)}px`;
+  }
+}
+
+el.btnConvertCurrent.onclick = () => {
+  if (state.isProcessing || state.selectedIndex < 0) return;
+  const t0 = performance.now();
+  const item = state.items[state.selectedIndex];
+  el.statusBarText.textContent = `CONVERTING: ${item.relPath}`;
+
+  setTimeout(() => {
+    convertSingleItem(state.selectedIndex);
+    const dt = (performance.now() - t0) / 1000;
+    el.kpiElapsed.textContent = `${dt.toFixed(2)} s`;
+    el.kpiSpeed.textContent = `${(1 / Math.max(0.01, dt)).toFixed(1)} files/s`;
+    state.showOriginalSingle = false;
+    el.btnToggleSingle.textContent = "View: Processed";
+    updateKPIs();
+    renderSidebar();
+    renderViewport();
+    el.statusBarText.textContent = `DONE: ${item.relPath} (${dt.toFixed(2)}s)`;
+  }, 15);
+};
+
+el.btnExportCurrent.onclick = async () => {
+  if (state.selectedIndex < 0) return;
+  const item = state.items[state.selectedIndex];
+  if (!item.procData) {
+    convertSingleItem(state.selectedIndex);
+    updateKPIs();
+    renderSidebar();
+    renderViewport();
+  }
+  const blob = await imageDataToBlob(item.procData);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stem = item.name.replace(/\.[^/.]+$/, "");
+  a.href = url;
+  a.download = `${stem}.png`;
+  a.click();
+  URL.revokeObjectURL(url);
+  el.statusBarText.textContent = `EXPORTED: ${stem}.png`;
+};
+
+el.btnConvertAll.onclick = async () => {
+  if (state.isProcessing || !state.items.length) return;
+  state.isProcessing = true;
+  state.cancelRequested = false;
+  state.startTime = performance.now();
+
+  el.btnConvertAll.disabled = true;
+  el.btnDownloadAll.disabled = true;
+  el.btnConvertCurrent.disabled = true;
+  el.btnStop.disabled = false;
+
+  for (let i = 0; i < state.items.length; i++) {
+    if (state.cancelRequested) break;
+    const item = state.items[i];
+    el.statusBarText.textContent = `CONVERTING [${i + 1}/${state.items.length}] ${item.relPath}`;
+
+    await new Promise((r) => setTimeout(r, 10));
+    convertSingleItem(i);
+
+    const elapsed = (performance.now() - state.startTime) / 1000;
+    el.kpiElapsed.textContent = `${elapsed.toFixed(2)} s`;
+    el.kpiSpeed.textContent = `${((i + 1) / Math.max(0.01, elapsed)).toFixed(1)} files/s`;
+    updateKPIs();
+
+    if (i === state.selectedIndex) renderViewport();
+  }
+
+  state.isProcessing = false;
+  el.btnConvertAll.disabled = false;
+  el.btnDownloadAll.disabled = false;
+  el.btnConvertCurrent.disabled = false;
+  el.btnStop.disabled = true;
+
+  state.showOriginalSingle = false;
+  el.btnToggleSingle.textContent = "View: Processed";
+  renderSidebar();
+  renderViewport();
+
+  const totalTime = (performance.now() - state.startTime) / 1000;
+  el.statusBarText.textContent = state.cancelRequested
+    ? `STOPPED (${totalTime.toFixed(2)}s)`
+    : `COMPLETED ${state.items.length} FILE(S) IN ${totalTime.toFixed(2)}s`;
+};
+
+el.btnStop.onclick = () => {
+  if (state.isProcessing) {
+    state.cancelRequested = true;
+    el.statusBarText.textContent = "STOPPING...";
+  }
+};
+
+el.btnDownloadAll.onclick = async () => {
+  if (state.isProcessing || !state.items.length) return;
+  el.btnDownloadAll.disabled = true;
+  const zip = new JSZip();
+
+  let zipRootName = `Cool_Cloth_Export_${new Date().toISOString().slice(0, 10)}`;
+  if (state.rootFolderNames.size === 1) {
+    const onlyFolder = Array.from(state.rootFolderNames)[0];
+    zipRootName = `${onlyFolder}_Cool_Cloth`;
+  }
+
+  const rootFolder = zip.folder(zipRootName);
+  const usedPaths = new Set();
+
+  for (let i = 0; i < state.items.length; i++) {
+    const item = state.items[i];
+    el.statusBarText.textContent = `PACKAGING [${i + 1}/${state.items.length}]`;
+    await new Promise((r) => setTimeout(r, 5));
+
+    if (!item.procData) {
+      convertSingleItem(i);
+    }
+    const blob = await imageDataToBlob(item.procData);
+
+    let outRel = item.relPath.replace(/\.[^/.]+$/, "") + ".png";
+    if (state.rootFolderNames.size === 1 && outRel.includes("/")) {
+      outRel = outRel.split("/").slice(1).join("/");
+    }
+
+    let finalPath = outRel;
+    let counter = 1;
+    while (usedPaths.has(finalPath.toLowerCase())) {
+      const dot = outRel.lastIndexOf(".");
+      finalPath = `${outRel.slice(0, dot)}_${counter}.png`;
+      counter++;
+    }
+    usedPaths.add(finalPath.toLowerCase());
+    rootFolder.file(finalPath, blob);
+  }
+
+  updateKPIs();
+  renderSidebar();
+  renderViewport();
+
+  el.statusBarText.textContent = "CREATING ZIP...";
+  const zipBlob = await zip.generateAsync({ type: "blob" });
+  const url = URL.createObjectURL(zipBlob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${zipRootName}.zip`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  el.btnDownloadAll.disabled = false;
+  el.statusBarText.textContent = `DOWNLOADED: ${zipRootName}.zip`;
+};
+
+el.btnCompare.onclick = () => {
+  state.compareMode = !state.compareMode;
+  el.btnCompare.textContent = state.compareMode ? "Compare: ON" : "Compare: OFF";
+  el.btnCompare.classList.toggle("bg-orange-50", state.compareMode);
+  el.btnCompare.classList.toggle("border-orange-400", state.compareMode);
+  el.btnCompare.classList.toggle("text-orange-700", state.compareMode);
+  state.fitMode = true;
+  state.panX = 0;
+  state.panY = 0;
+  renderViewport();
+};
+
+el.btnToggleSingle.onclick = () => {
+  if (state.compareMode) {
+    state.compareMode = false;
+    el.btnCompare.textContent = "Compare: OFF";
+    el.btnCompare.classList.remove("bg-orange-50", "border-orange-400", "text-orange-700");
+  }
+  state.showOriginalSingle = !state.showOriginalSingle;
+  el.btnToggleSingle.textContent = state.showOriginalSingle ? "View: Original" : "View: Processed";
+  renderViewport();
+};
+
+el.btnFit.onclick = () => {
+  state.fitMode = true;
+  state.panX = 0;
+  state.panY = 0;
+  renderViewport();
+};
+
+el.btnActual.onclick = () => {
+  state.fitMode = false;
+  state.zoom = 1.0;
+  state.panX = 0;
+  state.panY = 0;
+  renderViewport();
+};
+
+el.viewportContainer.addEventListener("wheel", (e) => {
+  if (state.selectedIndex < 0) return;
+  e.preventDefault();
+  state.fitMode = false;
+  const factor = e.deltaY < 0 ? 1.15 : 0.87;
+  state.zoom = Math.max(0.08, Math.min(6.0, state.zoom * factor));
+  renderViewport();
+}, { passive: false });
+
+el.viewportContainer.addEventListener("mousedown", (e) => {
+  if (state.selectedIndex < 0) return;
+  state.isDragging = true;
+  state.dragStartX = e.clientX - state.panX;
+  state.dragStartY = e.clientY - state.panY;
+});
+
+window.addEventListener("mousemove", (e) => {
+  if (!state.isDragging) return;
+  state.panX = e.clientX - state.dragStartX;
+  state.panY = e.clientY - state.dragStartY;
+  renderViewport();
+});
+
+window.addEventListener("mouseup", () => {
+  state.isDragging = false;
+});
+
+window.addEventListener("resize", renderViewport);
+
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => {
+  e.preventDefault();
+  dragDepth++;
+  el.dropOverlay.classList.remove("hidden");
+  el.dropOverlay.classList.add("flex");
+});
+
+window.addEventListener("dragover", (e) => {
+  e.preventDefault();
+});
+
+window.addEventListener("dragleave", (e) => {
+  e.preventDefault();
+  dragDepth--;
+  if (dragDepth <= 0) {
+    dragDepth = 0;
+    el.dropOverlay.classList.add("hidden");
+    el.dropOverlay.classList.remove("flex");
+  }
+});
+
+window.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  el.dropOverlay.classList.add("hidden");
+  el.dropOverlay.classList.remove("flex");
+  if (state.isProcessing) return;
+
+  if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+    const traversed = await traverseDataTransferItems(e.dataTransfer.items);
+    if (traversed.length > 0) {
+      await handleEntriesLoaded(traversed);
+      return;
+    }
+  }
+  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    const fallbackList = Array.from(e.dataTransfer.files).map((f) => ({ file: f, relPath: f.name }));
+    await handleEntriesLoaded(fallbackList);
+  }
+});
+
+el.btnSelectFiles.onclick = () => el.inputFiles.click();
+el.btnSelectFolder.onclick = () => el.inputFolder.click();
+el.sidebarDropZone.onclick = () => el.inputFiles.click();
+el.emptyDropCard.onclick = () => el.inputFiles.click();
+
+el.inputFiles.onchange = async (e) => {
+  if (e.target.files.length) {
+    const list = Array.from(e.target.files).map((f) => ({ file: f, relPath: f.name }));
+    await handleEntriesLoaded(list);
+  }
+  e.target.value = "";
+};
+
+el.inputFolder.onchange = async (e) => {
+  if (e.target.files.length) {
+    const list = Array.from(e.target.files).map((f) => ({
+      file: f,
+      relPath: f.webkitRelativePath || f.name
+    }));
+    await handleEntriesLoaded(list);
+  }
+  e.target.value = "";
+};
+
+el.btnClear.onclick = () => {
+  if (state.isProcessing) return;
+  state.items = [];
+  state.filteredIndices = [];
+  state.selectedIndex = -1;
+  state.rootFolderNames.clear();
+  el.kpiElapsed.textContent = "0.00 s";
+  el.kpiSpeed.textContent = "0.0 files/s";
+  updateKPIs();
+  applyFilter();
+  renderViewport();
+  el.statusBarText.textContent = "CLEARED";
+};
+
+el.searchInput.oninput = applyFilter;
+</script>
+</body>
+</html>
